@@ -18,6 +18,11 @@ export type IngestionTransactionClient = {
   salesOrderItem: {
     deleteMany: (args: any) => Promise<any>;
     createMany: (args: any) => Promise<any>;
+    create?: (args: any) => Promise<any>;
+  };
+  salesOrderPartPayment?: {
+    deleteMany: (args: any) => Promise<any>;
+    createMany: (args: any) => Promise<any>;
   };
 };
 
@@ -159,6 +164,9 @@ export class PetpoojaIngestionService {
           totalAmount: item.totalAmount,
           itemTax: item.itemTax,
           itemDiscount: item.itemDiscount,
+          specialNotes: item.specialNotes,
+          itemTaxInfo: item.itemTaxInfo,
+          addons: item.addons ?? [],
         };
       });
 
@@ -188,7 +196,23 @@ export class PetpoojaIngestionService {
         // orderDate is stored as midnight UTC Date (PostgreSQL @db.Date)
         const orderDateObj = new Date(`${order.orderDate}T00:00:00.000Z`);
 
-        // Upsert SalesOrder header
+        // Upsert SalesOrder header (preserve existing non-null optional fields on update)
+        const optionalEnrichment = {
+          ...(order.subOrderType !== undefined ? { subOrderType: order.subOrderType } : {}),
+          ...(order.orderFrom !== undefined ? { orderFrom: order.orderFrom } : {}),
+          ...(order.cancelOrderDescription !== undefined ? { cancelOrderDescription: order.cancelOrderDescription } : {}),
+          ...(order.paymentType !== undefined ? { paymentType: order.paymentType } : {}),
+          ...(order.customPaymentType !== undefined ? { customPaymentType: order.customPaymentType } : {}),
+          ...(order.tableNo !== undefined ? { tableNo: order.tableNo } : {}),
+          ...(order.noOfPersons !== undefined ? { noOfPersons: order.noOfPersons } : {}),
+          ...(order.billerName !== undefined ? { billerName: order.billerName } : {}),
+          ...(order.faName !== undefined ? { faName: order.faName } : {}),
+          ...(order.serviceCharge != null ? { serviceCharge: order.serviceCharge } : {}),
+          ...(order.deliveryCharges != null ? { deliveryCharges: order.deliveryCharges } : {}),
+          ...(order.containerCharges != null ? { containerCharges: order.containerCharges } : {}),
+          ...(order.roundOff != null ? { roundOff: order.roundOff } : {}),
+        };
+
         const salesOrder = await tx.salesOrder.upsert({
           where: {
             outletId_petpoojaOrderId: {
@@ -209,6 +233,7 @@ export class PetpoojaIngestionService {
             totalAmount: order.totalAmount,
             financialStatus: "reconciled",
             matchingStatus,
+            ...optionalEnrichment,
           },
           update: {
             orderDate: orderDateObj,
@@ -221,8 +246,25 @@ export class PetpoojaIngestionService {
             totalAmount: order.totalAmount,
             financialStatus: "reconciled",
             matchingStatus,
+            ...optionalEnrichment,
           },
         });
+
+        // Atomic part-payment replacement when split payments are provided
+        const partPayments = order.partPayments ?? [];
+        if (partPayments.length > 0 && tx.salesOrderPartPayment) {
+          await tx.salesOrderPartPayment.deleteMany({
+            where: { salesOrderId: salesOrder.id },
+          });
+          await tx.salesOrderPartPayment.createMany({
+            data: partPayments.map((pp) => ({
+              salesOrderId: salesOrder.id,
+              paymentType: pp.paymentType,
+              customPaymentType: pp.customPaymentType,
+              amount: pp.amount,
+            })),
+          });
+        }
 
         // Atomic child replacement:
         // 1. Delete existing line items for this order
@@ -230,20 +272,56 @@ export class PetpoojaIngestionService {
           where: { salesOrderId: salesOrder.id },
         });
 
-        // 2. Insert refreshed line items
+        // 2. Insert refreshed line items (and nested addons when present)
         if (resolvedLineItems.length > 0) {
-          await tx.salesOrderItem.createMany({
-            data: resolvedLineItems.map((item) => ({
-              salesOrderId: salesOrder.id,
-              productId: item.productId,
-              itemName: item.itemName,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-              totalAmount: item.totalAmount,
-              itemTax: item.itemTax,
-              itemDiscount: item.itemDiscount,
-            })),
-          });
+          const hasAddons = resolvedLineItems.some((item) => item.addons.length > 0);
+          if (hasAddons && tx.salesOrderItem.create) {
+            for (const item of resolvedLineItems) {
+              await tx.salesOrderItem.create({
+                data: {
+                  salesOrderId: salesOrder.id,
+                  productId: item.productId,
+                  itemName: item.itemName,
+                  quantity: item.quantity,
+                  unitPrice: item.unitPrice,
+                  totalAmount: item.totalAmount,
+                  itemTax: item.itemTax,
+                  itemDiscount: item.itemDiscount,
+                  specialNotes: item.specialNotes,
+                  ...(item.itemTaxInfo !== undefined ? { itemTaxInfo: item.itemTaxInfo } : {}),
+                  ...(item.addons.length > 0
+                    ? {
+                        addons: {
+                          create: item.addons.map((addon) => ({
+                            petpoojaAddonId: addon.petpoojaAddonId,
+                            groupName: addon.groupName,
+                            name: addon.name,
+                            price: addon.price,
+                            quantity: addon.quantity,
+                            addonSapCode: addon.addonSapCode,
+                          })),
+                        },
+                      }
+                    : {}),
+                },
+              });
+            }
+          } else {
+            await tx.salesOrderItem.createMany({
+              data: resolvedLineItems.map((item) => ({
+                salesOrderId: salesOrder.id,
+                productId: item.productId,
+                itemName: item.itemName,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                totalAmount: item.totalAmount,
+                itemTax: item.itemTax,
+                itemDiscount: item.itemDiscount,
+                specialNotes: item.specialNotes,
+                ...(item.itemTaxInfo !== undefined ? { itemTaxInfo: item.itemTaxInfo } : {}),
+              })),
+            });
+          }
         }
 
         return {

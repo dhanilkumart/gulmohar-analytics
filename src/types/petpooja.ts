@@ -312,6 +312,21 @@ export interface FetchAllOrdersOptions extends FetchOrdersOptions {
 // 3. NORMALIZED PETPOOJA ORDER TYPES (Stage 2)
 // ============================================================================
 
+export interface NormalizedSalesOrderPartPayment {
+  paymentType: string;
+  customPaymentType?: string;
+  amount: import("@prisma/client").Prisma.Decimal;
+}
+
+export interface NormalizedSalesOrderItemAddon {
+  petpoojaAddonId?: string;
+  groupName?: string;
+  name: string;
+  price: import("@prisma/client").Prisma.Decimal | null;
+  quantity: import("@prisma/client").Prisma.Decimal | null;
+  addonSapCode?: string;
+}
+
 export interface NormalizedSalesOrderItem {
   itemIndex: number;
   petpoojaItemId: string;
@@ -325,6 +340,8 @@ export interface NormalizedSalesOrderItem {
   itemTax: import("@prisma/client").Prisma.Decimal | null;
   itemDiscount: import("@prisma/client").Prisma.Decimal | null;
   specialNotes?: string;
+  itemTaxInfo?: Record<string, unknown>;
+  addons?: NormalizedSalesOrderItemAddon[];
 }
 
 export interface NormalizedSalesOrder {
@@ -336,6 +353,7 @@ export interface NormalizedSalesOrder {
   orderType: string;
   subOrderType?: string;
   status: string;
+  cancelOrderDescription?: string;
   orderFrom: string;
   coreTotal: import("@prisma/client").Prisma.Decimal | null;
   taxTotal: import("@prisma/client").Prisma.Decimal | null;
@@ -346,9 +364,12 @@ export interface NormalizedSalesOrder {
   customPaymentType?: string;
   tableNo?: string;
   noOfPersons?: number;
+  billerName?: string;
+  faName?: string;
   serviceCharge: import("@prisma/client").Prisma.Decimal | null;
   deliveryCharges: import("@prisma/client").Prisma.Decimal | null;
   containerCharges: import("@prisma/client").Prisma.Decimal | null;
+  partPayments?: NormalizedSalesOrderPartPayment[];
   items: NormalizedSalesOrderItem[];
 }
 

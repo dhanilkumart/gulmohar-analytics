@@ -5,6 +5,8 @@ import {
   NormalizeOrderResult,
   NormalizedSalesOrder,
   NormalizedSalesOrderItem,
+  NormalizedSalesOrderItemAddon,
+  NormalizedSalesOrderPartPayment,
   PetpoojaPullOrderEntry,
   PetpoojaPullOrderItem,
 } from "@/types/petpooja";
@@ -363,6 +365,24 @@ export function normalizeOrderItem(
     return { issues };
   }
 
+  const addons: NormalizedSalesOrderItemAddon[] = Array.isArray(rawItem.addon)
+    ? rawItem.addon
+        .filter((a) => a && typeof a.name === "string" && a.name.trim().length > 0)
+        .map((a, addonIdx) => ({
+          petpoojaAddonId: a.addonid?.trim() || undefined,
+          groupName: a.group_name?.trim() || undefined,
+          name: a.name!.trim(),
+          price: parseDecimalValue(a.price, `OrderItem[${itemIndex}].addon[${addonIdx}].price`, false).value,
+          quantity: parseDecimalValue(a.quantity, `OrderItem[${itemIndex}].addon[${addonIdx}].quantity`, false).value,
+          addonSapCode: a.addon_sap_code?.trim() || undefined,
+        }))
+    : [];
+
+  const itemTaxInfo =
+    rawItem.item_tax_info && typeof rawItem.item_tax_info === "object" && !Array.isArray(rawItem.item_tax_info)
+      ? (rawItem.item_tax_info as Record<string, unknown>)
+      : undefined;
+
   const normalizedItem: NormalizedSalesOrderItem = {
     itemIndex,
     petpoojaItemId,
@@ -376,6 +396,8 @@ export function normalizeOrderItem(
     itemTax: taxResult.value,
     itemDiscount: discountResult.value,
     specialNotes: rawItem.specialnotes?.trim() || undefined,
+    itemTaxInfo,
+    addons,
   };
 
   return { item: normalizedItem, issues };
@@ -551,6 +573,15 @@ export function normalizePetpoojaOrder(entry: PetpoojaPullOrderEntry): Normalize
     };
   }
 
+  const partPayments: NormalizedSalesOrderPartPayment[] = Array.isArray(entry.Order.part_payment)
+    ? entry.Order.part_payment.flatMap((pp, ppIdx) => {
+        const type = pp?.payment_type?.trim();
+        const amt = parseDecimalValue(pp?.amount, `Order.part_payment[${ppIdx}].amount`, false).value;
+        if (!type || !amt) return [];
+        return [{ paymentType: type, customPaymentType: pp.custom_payment_type?.trim() || undefined, amount: amt }];
+      })
+    : [];
+
   const normalizedOrder: NormalizedSalesOrder = {
     petpoojaRestId: restID,
     petpoojaOrderId,
@@ -560,6 +591,7 @@ export function normalizePetpoojaOrder(entry: PetpoojaPullOrderEntry): Normalize
     orderType,
     subOrderType,
     status,
+    cancelOrderDescription: entry.Order.cancel_order_description?.trim() || undefined,
     orderFrom,
     coreTotal: coreTotalRes.value,
     taxTotal: taxTotalRes.value,
@@ -570,9 +602,12 @@ export function normalizePetpoojaOrder(entry: PetpoojaPullOrderEntry): Normalize
     customPaymentType,
     tableNo,
     noOfPersons,
+    billerName: entry.Order.biller_name?.trim() || undefined,
+    faName: entry.Order.fa_name?.trim() || undefined,
     serviceCharge: serviceChargeRes.value,
     deliveryCharges: deliveryChargesRes.value,
     containerCharges: containerChargesRes.value,
+    partPayments,
     items: normalizedItems,
   };
 

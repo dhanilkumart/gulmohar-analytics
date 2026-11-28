@@ -443,27 +443,54 @@ model BreakageReason {
 // =============================================================================
 
 model SalesOrder {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  outletId        String   @map("outlet_id") @db.Uuid
-  petpoojaOrderId String   @map("petpooja_order_id")
-  orderDate       DateTime @map("order_date") @db.Date
-  orderedAt       DateTime @map("ordered_at") @db.Timestamptz
-  orderType       String   @map("order_type") // DineIn, Delivery, Takeaway
-  status          String   @default("Success") // Petpooja order status: "Success", "Cancelled"
-  coreTotal       Decimal? @map("core_total") @db.Decimal(12, 2)
-  taxTotal        Decimal? @map("tax_total") @db.Decimal(12, 2)
-  discountTotal   Decimal? @map("discount_total") @db.Decimal(12, 2)
-  totalAmount     Decimal? @map("total_amount") @db.Decimal(12, 2)
-  financialStatus String   @default("pending") @map("financial_status")
-  matchingStatus  String   @default("unmatched") @map("matching_status")
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outletId               String   @map("outlet_id") @db.Uuid
+  petpoojaOrderId        String   @map("petpooja_order_id")
+  orderDate              DateTime @map("order_date") @db.Date
+  orderedAt              DateTime @map("ordered_at") @db.Timestamptz
+  orderType              String   @map("order_type") // DineIn, Delivery, Takeaway
+  subOrderType           String?  @map("sub_order_type")
+  orderFrom              String?  @map("order_from") // POS, Zomato, Swiggy
+  status                 String   @default("Success") // Petpooja order status: "Success", "Cancelled"
+  cancelOrderDescription String?  @map("cancel_order_description")
+  paymentType            String?  @map("payment_type")
+  customPaymentType      String?  @map("custom_payment_type")
+  tableNo                String?  @map("table_no")
+  noOfPersons            Int?     @map("no_of_persons")
+  billerName             String?  @map("biller_name")
+  faName                 String?  @map("fa_name")
+  coreTotal              Decimal? @map("core_total") @db.Decimal(12, 2)
+  taxTotal               Decimal? @map("tax_total") @db.Decimal(12, 2)
+  discountTotal          Decimal? @map("discount_total") @db.Decimal(12, 2)
+  serviceCharge          Decimal? @map("service_charge") @db.Decimal(12, 2)
+  deliveryCharges        Decimal? @map("delivery_charges") @db.Decimal(12, 2)
+  containerCharges       Decimal? @map("container_charges") @db.Decimal(12, 2)
+  roundOff               Decimal? @map("round_off") @db.Decimal(10, 2)
+  totalAmount            Decimal? @map("total_amount") @db.Decimal(12, 2)
+  financialStatus        String   @default("pending") @map("financial_status")
+  matchingStatus         String   @default("unmatched") @map("matching_status")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  outlet Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
-  items  SalesOrderItem[]
+  outlet       Outlet                  @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  items        SalesOrderItem[]
+  partPayments SalesOrderPartPayment[]
 
   @@unique([outletId, petpoojaOrderId])
   @@index([outletId, orderDate])
   @@map("sales_orders")
+}
+
+model SalesOrderPartPayment {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  salesOrderId      String   @map("sales_order_id") @db.Uuid
+  paymentType       String   @map("payment_type")
+  customPaymentType String?  @map("custom_payment_type")
+  amount            Decimal  @db.Decimal(12, 2)
+
+  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+
+  @@index([salesOrderId])
+  @@map("sales_order_part_payments")
 }
 
 model SalesOrderItem {
@@ -476,11 +503,30 @@ model SalesOrderItem {
   totalAmount  Decimal  @map("total_amount") @db.Decimal(12, 2)
   itemTax      Decimal? @map("item_tax") @db.Decimal(10, 2)
   itemDiscount Decimal? @map("item_discount") @db.Decimal(10, 2)
+  specialNotes String?  @map("special_notes")
+  itemTaxInfo  Json?    @map("item_tax_info")
 
-  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
-  product    Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  salesOrder SalesOrder            @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  product    Product?              @relation(fields: [productId], references: [id], onDelete: SetNull)
+  addons     SalesOrderItemAddon[]
 
   @@index([salesOrderId])
   @@index([productId])
   @@map("sales_order_items")
+}
+
+model SalesOrderItemAddon {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  salesOrderItemId String   @map("sales_order_item_id") @db.Uuid
+  petpoojaAddonId  String?  @map("petpooja_addon_id")
+  groupName        String?  @map("group_name")
+  name             String
+  price            Decimal? @db.Decimal(10, 2)
+  quantity         Decimal? @db.Decimal(10, 3)
+  addonSapCode     String?  @map("addon_sap_code")
+
+  salesOrderItem SalesOrderItem @relation(fields: [salesOrderItemId], references: [id], onDelete: Cascade)
+
+  @@index([salesOrderItemId])
+  @@map("sales_order_item_addons")
 }
