@@ -1,12 +1,33 @@
 import "server-only";
 
-import { getOperatingCosts } from "@/lib/data";
+import { prisma } from "@/lib/db/client";
 import type { OperatingCost } from "@/types";
-import { filterByDateRange, type DateRange } from "./date-range";
+import type { DateRange } from "./date-range";
 
-export async function getOperatingCostsInRange(range: DateRange): Promise<OperatingCost[]> {
-  const operatingCosts = await getOperatingCosts();
-  return filterByDateRange(operatingCosts, range, (row) => row.date);
+export async function getOperatingCostsInRange(
+  range: DateRange,
+  outletId?: string
+): Promise<OperatingCost[]> {
+  const start = new Date(`${range.from}T00:00:00.000Z`);
+  const end = new Date(`${range.to}T00:00:00.000Z`);
+
+  const rows = await prisma.operatingExpenseEntry.findMany({
+    where: {
+      ...(outletId ? { outletId } : {}),
+      expenseDate: { gte: start, lte: end },
+    },
+    include: {
+      category: { select: { name: true } },
+    },
+    orderBy: { expenseDate: "asc" },
+  });
+
+  return rows.map((r) => ({
+    date: r.expenseDate.toISOString().slice(0, 10),
+    cost_type: r.category.name,
+    category: r.category.name,
+    amount: Number(r.amount),
+  }));
 }
 
 export function getTotalOperatingCosts(operatingCosts: OperatingCost[]): number {

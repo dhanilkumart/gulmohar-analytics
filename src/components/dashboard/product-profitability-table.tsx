@@ -33,13 +33,61 @@ export function ProductProfitabilityTable({ rows }: { rows: ProductProfitability
       key: "name",
       header: "Product",
       sortValue: (r) => r.product.name,
-      cell: (r) => <span className="font-medium">{r.product.name}</span>,
+      cell: (r) => (
+        <div>
+          <span className="font-medium">{r.product.name}</span>
+          {r.product.variationName ? (
+            <span className="ml-1.5 text-xs text-muted-foreground">({r.product.variationName})</span>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "channel",
+      header: "Channel",
+      sortValue: (r) => r.product.menuType,
+      cell: (r) => <span className="text-xs font-medium">{r.product.menuType}</span>,
     },
     {
       key: "category",
       header: "Category",
       sortValue: (r) => r.categoryName,
       cell: (r) => <span className="text-muted-foreground">{r.categoryName}</span>,
+    },
+    {
+      key: "menuPrice",
+      header: "Menu Price",
+      align: "right",
+      sortValue: (r) => r.product.currentMenuPrice,
+      cell: (r) => inr(r.product.currentMenuPrice),
+    },
+    {
+      key: "avgPrice",
+      header: "Avg Realised",
+      align: "right",
+      sortValue: (r) => r.product.actualAvgSellingPrice,
+      cell: (r) => inr(r.product.actualAvgSellingPrice),
+    },
+    {
+      key: "unitCost",
+      header: "Unit Cost",
+      align: "right",
+      sortValue: (r) => r.product.unitMaterialCost ?? -Infinity,
+      cell: (r) => (r.product.unitMaterialCost === null ? "Unknown" : inr(r.product.unitMaterialCost)),
+    },
+    {
+      key: "grossProfitPerItem",
+      header: "Avg. Gross Profit / Unit",
+      align: "right",
+      sortValue: (r) => r.product.grossProfitPerItem ?? -Infinity,
+      cell: (r) => (r.product.grossProfitPerItem === null ? "—" : inr(r.product.grossProfitPerItem)),
+    },
+    {
+      key: "foodCostPct",
+      header: "Food Cost %",
+      align: "right",
+      sortValue: (r) => r.product.foodCostPercentage ?? -Infinity,
+      cell: (r) => (r.product.foodCostPercentage === null ? "—" : pct(r.product.foodCostPercentage)),
     },
     {
       key: "qty",

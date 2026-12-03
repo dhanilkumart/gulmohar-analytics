@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BarChart3,
   LayoutDashboard,
   TrendingUp,
   HandCoins,
@@ -10,6 +11,9 @@ import {
   FileBarChart2,
   Database,
   ReceiptText,
+  UtensilsCrossed,
+  ShoppingBag,
+  Wallet,
 } from "lucide-react";
 
 export interface NavItem {
@@ -33,15 +37,19 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Main",
     items: [
+      { label: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
       { label: "Executive Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { label: "Sales Analytics", href: "/dashboard/sales", icon: TrendingUp },
       { label: "Orders", href: "/orders", icon: ReceiptText },
       { label: "Profitability", href: "/dashboard/profitability", icon: HandCoins },
+      { label: "P&L Overview", href: "/dashboard/pl", icon: FileBarChart2 },
     ],
   },
   {
     label: "Operations",
     items: [
+      { label: "Purchases & Consumption", href: "/dashboard/purchases-consumption", icon: ShoppingBag },
+      { label: "Operating Expenses", href: "/dashboard/operating-expenses", icon: Wallet },
       { label: "Wastage & Preparation", href: "/dashboard/wastage", icon: Trash2 },
       { label: "Manpower", href: "/dashboard/manpower", icon: Users },
       { label: "Breakage", href: "/dashboard/breakage", icon: GaugeCircle },
@@ -54,6 +62,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Administration",
     items: [
+      { label: "Menu & Cost Management", href: "/dashboard/menu-cost", icon: UtensilsCrossed },
       { label: "Master Data", href: "/dashboard/master-data", icon: Database },
       { label: "User Management", href: "/dashboard/users", icon: UserCheck },
     ],

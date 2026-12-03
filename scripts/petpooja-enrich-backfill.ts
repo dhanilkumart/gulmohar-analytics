@@ -38,7 +38,7 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
     const execute = async () => {
       const outlet = await client.outlet.findUnique({
         where: { code: restaurantConfig.outletCode },
-        select: { id: true, isActive: true, petpoojaRestId: true },
+        select: { id: true, isActive: true, petpoojaRestId: true, organizationId: true },
       });
       if (!outlet?.isActive || !outlet.petpoojaRestId || process.env.PETPOOJA_REST_ID !== outlet.petpoojaRestId) {
         throw new Error("invalid_outlet_mapping");
@@ -53,7 +53,7 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
         outletId: outlet.id,
         outletCode: restaurantConfig.outletCode,
         outletName: restaurantConfig.outletCode,
-        organizationId: "",
+        organizationId: outlet.organizationId,
       });
 
       const resilient: IngestionPrismaClient = {

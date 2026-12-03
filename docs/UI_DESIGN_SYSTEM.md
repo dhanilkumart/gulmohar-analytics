@@ -1,0 +1,67 @@
+# Gulmohar Restaurant Analytics — UI Design System
+
+**Status:** Verified against repository source (`package.json`, `components.json`, `src/app/globals.css`, `src/components/ui/`, `src/components/layout/`, `src/components/dashboard/`).
+
+---
+
+## 1. Verified UI Technology Stack & Versions
+- **Framework:** Next.js `16.3.4` (App Router, Turbopack), React `19.2.8`
+- **Styling:** Tailwind CSS `v4` (`@tailwindcss/postcss`), `tw-animate-css` `1.4.0`, `shadcn/tailwind.css`
+- **Component Library:** shadcn/ui (`4.21.0`, `radix-nova` style in `components.json`), `radix-ui` `1.6.7`, `class-variance-authority` `0.7.1`
+- **Icons:** `lucide-react` `1.44.0`
+- **Charts & Dates:** `recharts` `3.10.1`, `echarts` `6.1.0` / `echarts-for-react` `3.1.0`, `react-day-picker` `10.0.1`, `date-fns` `4.4.0`
+- **Forms & Notifications:** `react-hook-form` `7.87.0`, `@hookform/resolvers` `5.9.1`, `zod` `4.6.2`, `sonner` `2.0.8`
+
+---
+
+## 2. Theme, Color Tokens & Typography
+- **Global Styles:** `src/app/globals.css` (`@import "tailwindcss";`, `@custom-variant dark (&:is(.dark *));`).
+- **Color System:** `oklch` CSS variables in `:root` / `.dark`, aliased in `@theme inline`:
+  - Brand/Primary: `--primary`, `--primary-foreground`, `--primary-soft` (Ashirvad Gulmohar green palette)
+  - Semantic: `--success` / `--success-soft`, `--warning` / `--warning-soft`, `--danger` / `--danger-soft`, `--destructive`
+  - Surfaces: `--background`, `--foreground`, `--card`, `--popover`, `--muted`, `--accent`, `--border`, `--input`, `--ring`
+  - Sidebar: `--sidebar`, `--sidebar-foreground`, `--sidebar-primary`, `--sidebar-accent`, `--sidebar-border`
+  - KPI Gradients: `--gradient-kpi-deep-green`, `--gradient-kpi-royal-violet`, `--gradient-kpi-ocean-blue`, `--gradient-kpi-teal`, `--gradient-kpi-flame-red`
+- **Typography:** `--font-sans` (`var(--font-geist-sans)`), `--font-mono` (`var(--font-geist-mono)`), `--font-heading` / `--font-display` mapped to `--font-sans`.
+- **Radius & Shadows:** `--radius-sm` through `--radius-4xl` derived from `--radius`; `--shadow-card` and `--shadow-pop`.
+
+---
+
+## 3. Shared Component Inventory & Import Paths
+
+### Core Primitives (`@/components/ui/*`)
+| Category | File | Key Exports / Variants |
+|---|---|---|
+| **Button** | `src/components/ui/button.tsx` | `Button`, `buttonVariants` (`default`, `destructive`, `outline`, `secondary`, `ghost`, `link`; sizes `default`, `sm`, `lg`, `icon`) |
+| **Tabs** | `src/components/ui/tabs.tsx` | `Tabs`, `TabsList` (`variant`: `default`, `line`), `TabsTrigger`, `TabsContent` |
+| **Input / Textarea** | `src/components/ui/input.tsx`, `textarea.tsx` | `Input`, `Textarea` |
+| **Select** | `src/components/ui/select.tsx` | `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem` |
+| **Label / Field / Form Kit** | `src/components/ui/label.tsx`, `field.tsx`, `form-kit.tsx` | `Label`, `Field`, `FormDialog`, `FormField`, `FormSection`, `FormActions` |
+| **Card** | `src/components/ui/card.tsx` | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` |
+| **Table** | `src/components/ui/table.tsx` | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` |
+| **Dialog / Alert** | `src/components/ui/dialog.tsx`, `alert-dialog.tsx`, `sheet.tsx` | `Dialog*`, `AlertDialog*`, `Sheet*` |
+| **Dropdown / Popover** | `src/components/ui/dropdown-menu.tsx`, `popover.tsx` | `DropdownMenu*`, `Popover*` |
+| **Badge** | `src/components/ui/badge.tsx` | `Badge` (`default`, `secondary`, `destructive`, `outline`) |
+| **Date / Calendar** | `src/components/ui/calendar.tsx` | `Calendar` (`react-day-picker`) |
+| **Loading / Toast** | `src/components/ui/skeleton.tsx`, `sonner.tsx` | `Skeleton`, `Toaster` (`toast` from `sonner`) |
+
+### Layout & Dashboard Primitives (`@/components/layout/*`, `@/components/dashboard/*`)
+- **Shell & Page Frame:** `AppShell` (`app-shell.tsx`), `PageContainer` (`page-container.tsx`), `Sidebar` (`sidebar.tsx`), `NAV_GROUPS` (`nav-items.ts`).
+- **Global Filters:** `DateRangeControl` (`date-range-control.tsx`), `ComparisonControl` (`comparison-control.tsx`), `OutletSelector` (`outlet-selector.tsx`).
+- **Dashboard Kit (`src/components/dashboard/ui-kit.tsx`):** `SectionHeader`, `KpiCard` (supports delta, tone, loading), `EmptyState`, `ErrorState`.
+- **Tables & Dialogs:** `DataTable` (`src/components/dashboard/data-table.tsx`), `ConfirmDialog` (`src/components/dashboard/confirm-dialog.tsx`).
+
+---
+
+## 4. Component Reuse & Extension Hierarchy
+1. **Reuse:** Always import from `@/components/ui/*`, `@/components/layout/*`, or `@/components/dashboard/*`.
+2. **Extend centrally:** If a new variant or capability is needed, add it to the central component (e.g., `buttonVariants`, `tabsListVariants`) rather than overriding with one-off page CSS.
+3. **Create centrally:** Only create a new primitive in `src/components/ui/` or `src/components/dashboard/` if no existing primitive can support it. Never create page-local duplicates.
+
+---
+
+## 5. Existing Inconsistencies & Standardization Plan
+1. **Tabs wrapping:** `menu-cost-dashboard.tsx` uses `TabsList` with `flex flex-wrap h-auto` instead of standard `TabsList` sizing. Standardize responsive tab overflow centrally in `tabs.tsx`.
+2. **KPI Cards:** Some pages use `Card` directly for summary metrics instead of `KpiCard` from `ui-kit.tsx`. Gradually migrate summary cards to `KpiCard`.
+3. **Tables:** Some pages use raw `Table` directly instead of `DataTable`. Standardize sortable/paginated tables on `DataTable`.
+

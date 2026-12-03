@@ -21,7 +21,10 @@ model Organization {
   outlets          Outlet[]
   users            UserAccount[]
   categories       Category[]
-  products         Product[]
+  products                     Product[]
+  productMaterialCosts         ProductMaterialCost[]
+  purchaseConsumptionCategories PurchaseConsumptionCategory[]
+  expenseCategories            ExpenseCategory[]
   ingredients      Ingredient[]
   preparationItems PreparationItem[]
   breakageItems    BreakageItem[]
@@ -51,8 +54,12 @@ model Outlet {
   productSettings OutletProductSetting[]
   preparationLogs PreparationLog[]
   wastageRecords  WastageRecord[]
-  breakageRecords BreakageRecord[]
-  salesOrders     SalesOrder[]
+  breakageRecords           BreakageRecord[]
+  salesOrders               SalesOrder[]
+  monthlyPurchaseEntries    MonthlyPurchaseEntry[]
+  monthlyConsumptionEntries MonthlyConsumptionEntry[]
+  operatingExpenseEntries   OperatingExpenseEntry[]
+  attendanceRecords         AttendanceRecord[]
 
   @@index([organizationId])
   @@map("outlets")
@@ -84,7 +91,15 @@ model UserAccount {
   sessions          UserSession[]
   recordedPreparation PreparationLog[]     @relation("PreparationRecordedBy")
   recordedWastage   WastageRecord[]        @relation("WastageRecordedBy")
-  recordedBreakage  BreakageRecord[]       @relation("BreakageRecordedBy")
+  recordedBreakage          BreakageRecord[]          @relation("BreakageRecordedBy")
+  productMaterialCosts      ProductMaterialCost[]
+  recordedPurchases         MonthlyPurchaseEntry[]    @relation("PurchaseRecordedBy")
+  updatedPurchases          MonthlyPurchaseEntry[]    @relation("PurchaseUpdatedBy")
+  recordedConsumptions      MonthlyConsumptionEntry[] @relation("ConsumptionRecordedBy")
+  updatedConsumptions       MonthlyConsumptionEntry[] @relation("ConsumptionUpdatedBy")
+  recordedExpenses          OperatingExpenseEntry[]   @relation("ExpenseRecordedBy")
+  updatedExpenses           OperatingExpenseEntry[]   @relation("ExpenseUpdatedBy")
+  recordedAttendance        AttendanceRecord[]        @relation("AttendanceRecordedBy")
 
   @@index([organizationId])
   @@map("user_accounts")
@@ -176,13 +191,35 @@ model Employee {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  outlet     Outlet     @relation(fields: [outletId], references: [id], onDelete: Restrict)
-  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  outlet            Outlet             @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  department        Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  attendanceRecords AttendanceRecord[]
 
   @@unique([outletId, employeeCode])
   @@index([outletId])
   @@index([departmentId])
   @@map("employees")
+}
+
+model AttendanceRecord {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outletId       String   @map("outlet_id") @db.Uuid
+  employeeId     String   @map("employee_id") @db.Uuid
+  attendanceDate DateTime @map("attendance_date") @db.Date
+  status         String   // "present", "absent", "leave"
+  shift          String?  // optional: "Morning", "Evening", "Full Day"
+  notes          String?
+  recordedById   String?  @map("recorded_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  outlet     Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  employee   Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  recordedBy UserAccount? @relation("AttendanceRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@unique([outletId, employeeId, attendanceDate])
+  @@index([outletId, attendanceDate])
+  @@map("attendance_records")
 }
 
 // =============================================================================
@@ -195,6 +232,7 @@ model Category {
   categoryCode   String   @map("category_code") // e.g. "C01", "C02"
   name           String   // e.g. "South Indian", "Breads", "Curries"
   displayOrder   Int      @default(0) @map("display_order")
+  isActive       Boolean  @default(true) @map("is_active")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -219,6 +257,11 @@ model Product {
   foodCost            Decimal?        @map("food_cost") @db.Decimal(10, 2) // Nullable, never false zero
   unit                String          @default("portion") // "portion", "piece", "glass"
   preparationType     PreparationType @default(BATCH) @map("preparation_type")
+  menuType            String          @default("NORMAL") @map("menu_type") // NORMAL, DELIVERY, TAKEAWAY, DAY_SPECIAL
+  variationName       String?         @map("variation_name")
+  petpoojaName        String?         @map("petpooja_name")
+  petpoojaShortCode   String?         @map("petpooja_short_code")
+  notes               String?
   isActive            Boolean         @default(true) @map("is_active")
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz
@@ -228,10 +271,30 @@ model Product {
   recipes        RecipeItem[]
   outletSettings OutletProductSetting[]
   orderItems     SalesOrderItem[]
+  materialCosts  ProductMaterialCost[]
 
   @@unique([organizationId, productCode])
   @@index([organizationId, categoryId])
   @@map("products")
+}
+
+model ProductMaterialCost {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  materialCost   Decimal  @map("material_cost") @db.Decimal(10, 2)
+  previousCost   Decimal? @map("previous_cost") @db.Decimal(10, 2)
+  effectiveFrom  DateTime @map("effective_from") @db.Date
+  notes          String?
+  recordedById   String?  @map("recorded_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  recordedBy   UserAccount? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, productId, effectiveFrom])
+  @@map("product_material_costs")
 }
 
 model Ingredient {
@@ -279,6 +342,7 @@ model OutletProductSetting {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([outletId, productId])
+  @@unique([outletId, petpoojaItemId])
   @@index([outletId])
   @@map("outlet_product_settings")
 }
@@ -495,9 +559,11 @@ model SalesOrderPartPayment {
 
 model SalesOrderItem {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  salesOrderId String   @map("sales_order_id") @db.Uuid
-  productId    String?  @map("product_id") @db.Uuid // Nullable if unmatched to master
-  itemName     String   @map("item_name")
+  salesOrderId     String   @map("sales_order_id") @db.Uuid
+  productId        String?  @map("product_id") @db.Uuid // Nullable if unmatched to master
+  petpoojaItemId   String?  @map("petpooja_item_id")
+  petpoojaItemCode String?  @map("petpooja_item_code")
+  itemName         String   @map("item_name")
   quantity     Decimal  @db.Decimal(10, 3)
   unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
   totalAmount  Decimal  @map("total_amount") @db.Decimal(12, 2)
@@ -529,4 +595,106 @@ model SalesOrderItemAddon {
 
   @@index([salesOrderItemId])
   @@map("sales_order_item_addons")
+}
+
+// =============================================================================
+// 8. Purchases, Consumption & Operating Expenses (Stage 2)
+// =============================================================================
+
+model PurchaseConsumptionCategory {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization       Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  purchaseEntries    MonthlyPurchaseEntry[]
+  consumptionEntries MonthlyConsumptionEntry[]
+
+  @@unique([organizationId, name])
+  @@map("purchase_consumption_categories")
+}
+
+model MonthlyPurchaseEntry {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outletId     String   @map("outlet_id") @db.Uuid
+  categoryId   String   @map("category_id") @db.Uuid
+  month        DateTime @db.Date
+  amount       Decimal  @db.Decimal(12, 2)
+  notes        String?
+  recordedById String?  @map("recorded_by_id") @db.Uuid
+  updatedById  String?  @map("updated_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  outlet     Outlet                      @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  category   PurchaseConsumptionCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  recordedBy UserAccount?                @relation("PurchaseRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  updatedBy  UserAccount?                @relation("PurchaseUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([outletId, categoryId, month])
+  @@index([outletId, month])
+  @@map("monthly_purchase_entries")
+}
+
+model MonthlyConsumptionEntry {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outletId     String   @map("outlet_id") @db.Uuid
+  categoryId   String   @map("category_id") @db.Uuid
+  month        DateTime @db.Date
+  amount       Decimal  @db.Decimal(12, 2)
+  notes        String?
+  recordedById String?  @map("recorded_by_id") @db.Uuid
+  updatedById  String?  @map("updated_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  outlet     Outlet                      @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  category   PurchaseConsumptionCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  recordedBy UserAccount?                @relation("ConsumptionRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  updatedBy  UserAccount?                @relation("ConsumptionUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([outletId, categoryId, month])
+  @@index([outletId, month])
+  @@map("monthly_consumption_entries")
+}
+
+model ExpenseCategory {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  expenses     OperatingExpenseEntry[]
+
+  @@unique([organizationId, name])
+  @@map("expense_categories")
+}
+
+model OperatingExpenseEntry {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outletId     String   @map("outlet_id") @db.Uuid
+  categoryId   String   @map("category_id") @db.Uuid
+  expenseDate  DateTime @map("expense_date") @db.Date
+  amount       Decimal  @db.Decimal(12, 2)
+  description  String?
+  referenceNo  String?  @map("reference_no")
+  recordedById String?  @map("recorded_by_id") @db.Uuid
+  updatedById  String?  @map("updated_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  outlet     Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  recordedBy UserAccount?    @relation("ExpenseRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  updatedBy  UserAccount?    @relation("ExpenseUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([outletId, expenseDate])
+  @@index([outletId, categoryId])
+  @@map("operating_expense_entries")
 }

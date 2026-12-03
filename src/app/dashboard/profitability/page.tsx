@@ -13,8 +13,14 @@ import { ProductProfitabilityTable, type ProductProfitabilityRow } from "@/compo
 import { inr, num, pct } from "@/lib/format";
 import { parseGlobalRangeParams, type RawSearchParams } from "@/lib/date-range-params";
 import { getCategoriesFromDatabase } from "@/lib/data/categories";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
 import {
   getProductProfitability,
+  getUnmappedSalesSummary,
+  getHighestSellingProducts,
+  getPriceRevisionCandidates,
   getHighProfitProducts,
   getHighSalesLowMarginProducts,
   getLossMakingProducts,
@@ -31,20 +37,35 @@ import {
  * `src/lib/analytics/profitability.ts` — nothing is computed from raw
  * JSON here.
  */
-async function getProfitabilityPageData(range: DateRange, scope: SalesScope) {
-  const [productProfitability, categories] = await Promise.all([
-    getProductProfitability(range, scope),
+async function getProfitabilityPageData(range: DateRange, scope: SalesScope, menuType?: string) {
+  const [productProfitability, categories, unmappedSummary] = await Promise.all([
+    getProductProfitability(range, scope, menuType),
     getCategoriesFromDatabase(scope),
+    getUnmappedSalesSummary(range, scope),
   ]);
 
   const revenue = productProfitability.reduce((sum, p) => sum + p.revenue, 0);
+  const costedItems = productProfitability.filter((p) => p.isCostKnown);
+  const costedRevenue = costedItems.reduce((sum, p) => sum + p.revenue, 0);
+  const knownFoodCost = costedItems.reduce((sum, p) => sum + (p.foodCost ?? 0), 0);
+  const knownGrossMargin = costedRevenue - knownFoodCost;
   const anyUncosted = productProfitability.some((p) => p.foodCost === null);
-  const foodCost = anyUncosted
-    ? null
-    : productProfitability.reduce((sum, p) => sum + (p.foodCost ?? 0), 0);
+  const missingCostCount = productProfitability.filter((p) => !p.isCostKnown).length;
+  const foodCost = anyUncosted ? null : knownFoodCost;
   const grossMargin = getGrossFoodMargin(revenue, foodCost);
 
-  return { productProfitability, categories, revenue, foodCost, grossMargin };
+  return {
+    productProfitability,
+    categories,
+    unmappedSummary,
+    missingCostCount,
+    costedRevenue,
+    knownFoodCost,
+    knownGrossMargin,
+    revenue,
+    foodCost,
+    grossMargin,
+  };
 }
 
 /**
@@ -89,11 +110,17 @@ export default async function ProfitabilityPage({
   const resolvedRange = parseGlobalRangeParams(params);
   const scope = await getDashboardSalesScope();
   const { range, comparison, previousRange } = resolvedRange;
+  const menuType = typeof params.menuType === "string" ? params.menuType : "ALL";
 
   const [current, previous] = await Promise.all([
-    getProfitabilityPageData(range, scope),
-    comparison === "previous" && previousRange ? getProfitabilityPageData(previousRange, scope) : Promise.resolve(null),
+    getProfitabilityPageData(range, scope, menuType),
+    comparison === "previous" && previousRange ? getProfitabilityPageData(previousRange, scope, menuType) : Promise.resolve(null),
   ]);
+
+  const highestSelling = getHighestSellingProducts(current.productProfitability, 10);
+  const priceRevisionCandidates = getPriceRevisionCandidates(current.productProfitability, 10);
+  const missingCostItems = current.productProfitability.filter((p) => !p.isCostKnown).slice(0, 15);
+  const channels = ["ALL", "NORMAL", "DELIVERY", "TAKEAWAY", "DAY_SPECIAL"] as const;
 
   const deltas = previous
     ? {
@@ -127,6 +154,30 @@ export default async function ProfitabilityPage({
 
   return (
     <PageContainer title="Profitability" description="Product margins based on product-level food cost">
+      {/* Channel Filter */}
+      <div className="flex flex-wrap items-center gap-2">
+        {channels.map((channel) => {
+          const isActive = (menuType ?? "ALL") === channel;
+          const href =
+            channel === "ALL"
+              ? "/dashboard/profitability"
+              : `/dashboard/profitability?menuType=${channel}`;
+          return (
+            <Link
+              key={channel}
+              href={href}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                isActive
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:bg-muted/80"
+              }`}
+            >
+              {channel === "ALL" ? "All Channels" : channel.replace("_", " ")}
+            </Link>
+          );
+        })}
+      </div>
+
       {/* KPI row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
         <MetricCard
@@ -201,6 +252,48 @@ export default async function ProfitabilityPage({
       </div>
 
       <ProductProfitabilityTable rows={tableRows} />
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <ProfitabilityClassificationTable
+          title="Highest-Selling Products"
+          description="Top 10 dishes by quantity sold in the selected period."
+          rows={highestSelling}
+          emptyMessage="No products sold in the selected period."
+        />
+        <ProfitabilityClassificationTable
+          title="Potential Price-Revision Candidates (Suggestions)"
+          description="Costed dishes with high volume (>= 5 qty) and gross margin below 30%. Review before changing menu prices."
+          rows={priceRevisionCandidates}
+          emptyMessage="No costed items currently meet the price-revision suggestion criteria."
+        />
+      </div>
+
+      {(current.unmappedSummary.unmappedItemCount > 0 || current.missingCostCount > 0) && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Coverage &amp; Data Completeness</CardTitle>
+            <CardDescription>
+              Costed Revenue: {inr(current.costedRevenue)} · Known Gross Profit (costed items only): {inr(current.knownGrossMargin)}.
+              Items without mappings or effective-dated costs are excluded from complete totals.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <div className="flex flex-wrap gap-3">
+              <Badge variant="secondary">
+                Unmapped Order Lines: {num(current.unmappedSummary.unmappedItemCount)} ({num(current.unmappedSummary.unmappedQuantity)} qty · {inr(current.unmappedSummary.unmappedRevenue)})
+              </Badge>
+              <Badge variant={current.missingCostCount > 0 ? "destructive" : "secondary"}>
+                Dishes Missing Cost in Period: {num(current.missingCostCount)}
+              </Badge>
+            </div>
+            {missingCostItems.length > 0 && (
+              <div className="text-xs text-muted-foreground">
+                Missing cost examples: {missingCostItems.map((m) => m.name).join(", ")}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </PageContainer>
   );
 }

@@ -1,0 +1,8 @@
+# Ordered Implementation Plan (Final)
+
+1. **Step 1 — Schema Migration:** Add `menuType`, `variationName`, `petpoojaName`, `petpoojaShortCode` on `Product`, and `petpoojaItemId`, `petpoojaItemCode` on `SalesOrderItem`. *(Requires approval)*
+2. **Step 2 — Menu, Outlet Mapping & Cost Import:** Import `Gulmohar Menu(1).csv` into `Product` (separate sellable rows for Normal, Delivery, Takeaway, Day Special, and `Regular`/`Cheesy`/`Dry`/`Gravy` variants), create/update `OutletProductSetting` per active outlet, and import `Costing` + 20 approved mappings into `ProductMaterialCost` (`null` when uncosted). Output a full reconciliation report. *(Requires approval)*
+3. **Step 3 — Safe Historical Mapping:** Map `sales_order_items` to `products` only on **Safe Exact Matches** (`petpoojaName` + `order_type` channel agreement); leave **Ambiguous** and **Unmatched** rows as `productId = NULL`. Never overwrite `unitPrice`, `quantity`, or `totalAmount`. *(Requires approval)*
+4. **Step 4 — Safe Resolver & Ingestion:** Persist `petpoojaItemId` & `petpoojaItemCode` in `PetpoojaIngestionService`; resolve by `outletId` + `petpoojaItemId` → `petpoojaShortCode` + `menuType` → exact `petpoojaName` + `menuType` (never cross-channel, never price-only).
+5. **Step 5 — Profitability & Management Reports:** Use `SalesOrderItem.unitPrice`/`quantity`/`totalAmount` for historical revenue and `ProductMaterialCost.effectiveFrom` for historical cost (`null` = unavailable). Display current menu price separately.
+6. **Step 6 — Verification:** Run end-to-end compatibility tests, `npx prisma validate`, `npx tsc --noEmit`, and `npm run build`.

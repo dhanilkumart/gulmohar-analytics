@@ -34,3 +34,13 @@ These rules apply to all repository work, whether or not a skill is activated. W
 - Keep migrations, seeding, historical-data edits, production actions, commits, and pushes within the user's authorized scope; a feature request does not authorize unrelated operations. Keep `mock_data/` fixtures read-only unless changing them is part of the task.
 - Verify changes with appropriate checks. Report actual results and pre-existing blockers separately; do not disable checks or make unrelated fixes to obtain a passing result.
 - Consult `docs/architecture.md` for architecture, `docs/local-configuration.md` / `compose.yaml` for local setup, and relevant domain docs for details. Some documents describe historical phases: reconcile them with current code and `prisma/schema.prisma` rather than restoring obsolete behavior. Update affected maintained documentation without duplicating its detailed reference material here.
+
+## UI consistency and design system
+
+- Always read and follow `docs/UI_DESIGN_SYSTEM.md` before any UI development or modification.
+- Reuse existing shared components from `src/components/ui/`, `src/components/layout/`, and `src/components/dashboard/` (`Button`, `Tabs`, `Select`, `Input`, `Dialog`, `Table`, `Card`, `Badge`, `PageContainer`, `ui-kit.tsx`, `form-kit.tsx`, `DataTable`, `ConfirmDialog`) and their existing variants.
+- All new forms and modal forms must use `FormDialog`, `FormField`, `FormSection`, and `FormActions` from `src/components/ui/form-kit.tsx` rather than duplicating dialog/label/error markup.
+- Never create page-specific copies of shared UI components or independently style standard buttons, tabs, dropdowns, inputs, cards, or tables.
+- Do not introduce another UI component library, icon library, or styling framework. Do not introduce new visual patterns without reviewing `docs/UI_DESIGN_SYSTEM.md`.
+- When a shared component needs improvement or a new variant, extend the central component rather than creating a local duplicate.
+- Keep business logic and page-specific functionality separate from shared UI primitives, and verify visual consistency (hover, focus, active, disabled, and responsive states) after every implementation.

@@ -1,10 +1,9 @@
 import "server-only";
 
-import { getProductsFromDatabase } from "@/lib/data/products";
 import type { SalesScope } from "@/lib/data/sales";
 import type { DateRange } from "./date-range";
-import { getSaleItemsInRange, getSalesInRange, getNetSales } from "./sales";
-import { getFoodCost } from "./profitability";
+import { getSalesInRange, getNetSales } from "./sales";
+import { getProductProfitability, getUnmappedSalesSummary } from "./profitability";
 import { getWastageInRange, getWastageCostSummary } from "./wastage";
 import { getBreakageInRange, getBreakageCostSummary } from "./breakage";
 import { getOperatingCostsInRange, getTotalOperatingCosts } from "./operating-costs";
@@ -30,18 +29,22 @@ export async function getOperationalContributionForRange(
   range: DateRange,
   scope?: SalesScope
 ): Promise<OperationalContributionForRange> {
-  const [salesInRange, saleItemsInRange, products, wastageInRange, breakageInRange, operatingCostsInRange] =
+  const [salesInRange, productProfitability, unmappedSummary, wastageInRange, breakageInRange, operatingCostsInRange] =
     await Promise.all([
       getSalesInRange(range, scope),
-      getSaleItemsInRange(range, scope),
-      getProductsFromDatabase(scope),
+      getProductProfitability(range, scope),
+      scope ? getUnmappedSalesSummary(range, scope) : Promise.resolve({ unmappedItemCount: 0, unmappedQuantity: 0, unmappedRevenue: 0 }),
       getWastageInRange(range, scope),
       getBreakageInRange(range, scope),
-      getOperatingCostsInRange(range),
+      getOperatingCostsInRange(range, scope?.outletId),
     ]);
 
   const netSales = getNetSales(salesInRange);
-  const foodCost = getFoodCost(saleItemsInRange, products);
+  const hasIncompleteCosting =
+    unmappedSummary.unmappedItemCount > 0 || productProfitability.some((p) => !p.isCostKnown);
+  const foodCost = hasIncompleteCosting
+    ? null
+    : productProfitability.reduce((sum, p) => sum + (p.foodCost ?? 0), 0);
   const wastageSummary = getWastageCostSummary(wastageInRange);
   const breakageSummary = getBreakageCostSummary(breakageInRange);
   const wastageCost = wastageSummary.totalCost;

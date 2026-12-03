@@ -54,6 +54,14 @@ export interface OutletResolutionContext {
   outletItemSettingsMap: Map<string, string>;
   // Maps productCode (trimmed) -> Product ID within outlet's organization
   orgProductCodeMap: Map<string, string>;
+  // Channel-aware product catalog for strict short-code and exact-name fallback
+  channelProducts?: Array<{
+    id: string;
+    menuType: string;
+    petpoojaShortCode: string | null;
+    petpoojaName: string | null;
+    name: string;
+  }>;
 }
 
 /**
@@ -237,6 +245,10 @@ export class PetpoojaResolver {
       select: {
         id: true,
         productCode: true,
+        menuType: true,
+        petpoojaShortCode: true,
+        petpoojaName: true,
+        name: true,
       },
     });
 
@@ -251,6 +263,7 @@ export class PetpoojaResolver {
       outlet,
       outletItemSettingsMap,
       orgProductCodeMap,
+      channelProducts: products,
     };
   }
 
@@ -263,12 +276,14 @@ export class PetpoojaResolver {
       petpoojaItemId: string;
       petpoojaItemCode: string;
       itemName: string;
+      orderType?: string;
     }
   ): ProductResolutionResult {
     const itemId = item.petpoojaItemId?.trim();
     const itemCode = item.petpoojaItemCode?.trim();
+    const itemName = item.itemName?.trim();
 
-    // Priority 1: Outlet-specific mapping
+    // Priority 1: Outlet-specific Petpooja item ID mapping
     if (itemId && context.outletItemSettingsMap.has(itemId)) {
       return {
         productId: context.outletItemSettingsMap.get(itemId)!,
@@ -279,8 +294,54 @@ export class PetpoojaResolver {
       };
     }
 
-    // Priority 2: Org-scoped product code
-    if (itemCode && context.orgProductCodeMap.has(itemCode)) {
+    const allowedChannels =
+      item.orderType === "Dine In"
+        ? new Set(["NORMAL", "DAY_SPECIAL"])
+        : item.orderType === "Delivery"
+        ? new Set(["DELIVERY"])
+        : item.orderType === "Pick Up"
+        ? new Set(["TAKEAWAY"])
+        : null;
+
+    if (allowedChannels && context.channelProducts) {
+      // Priority 2: Outlet-org Petpooja short code + verified channel (unique match only)
+      if (itemCode) {
+        const codeMatches = context.channelProducts.filter(
+          (p) => allowedChannels.has(p.menuType) && p.petpoojaShortCode?.trim().toLowerCase() === itemCode.toLowerCase()
+        );
+        if (codeMatches.length === 1) {
+          return {
+            productId: codeMatches[0].id,
+            matchMethod: "org_product_code",
+            petpoojaItemId: item.petpoojaItemId,
+            petpoojaItemCode: item.petpoojaItemCode,
+            itemName: item.itemName,
+          };
+        }
+      }
+
+      // Priority 3: Exact Petpooja item name + verified channel (unique match only)
+      if (itemName) {
+        const nameMatches = context.channelProducts.filter(
+          (p) =>
+            allowedChannels.has(p.menuType) &&
+            (p.name.trim().toLowerCase() === itemName.toLowerCase() ||
+              p.petpoojaName?.trim().toLowerCase() === itemName.toLowerCase())
+        );
+        if (nameMatches.length === 1) {
+          return {
+            productId: nameMatches[0].id,
+            matchMethod: "org_product_code",
+            petpoojaItemId: item.petpoojaItemId,
+            petpoojaItemCode: item.petpoojaItemCode,
+            itemName: item.itemName,
+          };
+        }
+      }
+    }
+
+    // Fallback: Legacy orgProductCodeMap when channelProducts is not provided
+    if (!context.channelProducts && itemCode && context.orgProductCodeMap.has(itemCode)) {
       return {
         productId: context.orgProductCodeMap.get(itemCode)!,
         matchMethod: "org_product_code",
@@ -290,7 +351,7 @@ export class PetpoojaResolver {
       };
     }
 
-    // Priority 3: Unmatched fallback
+    // Unmatched fallback (ambiguous or unknown)
     return {
       productId: null,
       matchMethod: "unmatched",

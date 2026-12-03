@@ -57,6 +57,10 @@ Do not repeat the full OS/Docker/Nginx/storage/systemd audit unless one of these
 | Git remote | `git@github-gulmohar:dhanilkumart/gulmohar-analytics.git` |
 | Public URL | `https://gulmohar.macific.com` |
 | Reverse proxy | Nginx 1.24.0 (Ubuntu) |
+| Python | 3.12.3 |
+| uv | Not installed |
+| Git | 2.43.0 |
+| Disk (`/`) | 96G total, 25G used, 72G available (26%) |
 | App container | `gulmohar-analytics` |
 | App host binding | `127.0.0.1:8100` → container port `8100` |
 | PostgreSQL container | `shared-postgres` |

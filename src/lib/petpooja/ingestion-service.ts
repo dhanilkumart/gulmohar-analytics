@@ -150,6 +150,7 @@ export class PetpoojaIngestionService {
           petpoojaItemId: item.petpoojaItemId,
           petpoojaItemCode: item.petpoojaItemCode,
           itemName: item.itemName,
+          orderType: order.orderType,
         });
 
         if (!productRes.productId) {
@@ -158,6 +159,8 @@ export class PetpoojaIngestionService {
 
         return {
           productId: productRes.productId,
+          petpoojaItemId: item.petpoojaItemId || null,
+          petpoojaItemCode: item.petpoojaItemCode || null,
           itemName: item.itemName,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
@@ -281,6 +284,8 @@ export class PetpoojaIngestionService {
                 data: {
                   salesOrderId: salesOrder.id,
                   productId: item.productId,
+                  petpoojaItemId: item.petpoojaItemId,
+                  petpoojaItemCode: item.petpoojaItemCode,
                   itemName: item.itemName,
                   quantity: item.quantity,
                   unitPrice: item.unitPrice,
@@ -311,6 +316,8 @@ export class PetpoojaIngestionService {
               data: resolvedLineItems.map((item) => ({
                 salesOrderId: salesOrder.id,
                 productId: item.productId,
+                petpoojaItemId: item.petpoojaItemId,
+                petpoojaItemCode: item.petpoojaItemCode,
                 itemName: item.itemName,
                 quantity: item.quantity,
                 unitPrice: item.unitPrice,

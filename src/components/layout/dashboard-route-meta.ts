@@ -12,6 +12,10 @@ export const DASHBOARD_ROUTES_META: Record<string, DashboardRouteMeta> = {
     title: "Executive Dashboard",
     description: "Restaurant performance overview and management analytics",
   },
+  "/dashboard/analytics": {
+    title: "Analytics",
+    description: "Core sales, guest, purchasing, consumption, and contribution KPIs",
+  },
   "/dashboard/sales": {
     title: "Sales Analytics",
     description: "Understand restaurant revenue and order behaviour",

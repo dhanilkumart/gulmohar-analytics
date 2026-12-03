@@ -86,10 +86,10 @@ export async function getSales(options?: SalesFilterOptions): Promise<Sale[]> {
       const grossAmount = order.coreTotal !== null ? Number(order.coreTotal) : null;
       const discount = order.discountTotal !== null ? Number(order.discountTotal) : null;
       const taxAmount = order.taxTotal !== null ? Number(order.taxTotal) : null;
-      // Per business rules: Net sales = gross - discount. If totalAmount exists, use it;
-      // otherwise compute gross - discount only if both are known.
-      const netAmount = order.totalAmount !== null
-        ? Number(order.totalAmount)
+      // Net sales is standardized as GST-exclusive (coreTotal), matching P&L and Consumption %.
+      // Preserve taxTotal separately; do not use GST-inclusive totalAmount as Net Sales.
+      const netAmount = order.coreTotal !== null
+        ? Number(order.coreTotal)
         : (grossAmount !== null && discount !== null ? grossAmount - discount : null);
 
       return {
