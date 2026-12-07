@@ -18,7 +18,7 @@ export function SidebarNav({
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
-  const [role, setRole] = useState<string>("admin");
+  const [role, setRole] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/auth/me")

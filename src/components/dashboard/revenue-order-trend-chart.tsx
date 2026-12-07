@@ -20,6 +20,7 @@ export interface RevenueOrderTrendChartProps {
   comparisonData?: SalesPerformancePoint[];
   granularity?: TrendGranularity;
   comparisonLabel?: string;
+  title?: string;
 }
 
 export function RevenueOrderTrendChart({
@@ -27,6 +28,7 @@ export function RevenueOrderTrendChart({
   comparisonData,
   granularity = "day",
   comparisonLabel,
+  title = "Revenue & Order Trends",
 }: RevenueOrderTrendChartProps) {
   const [metric, setMetric] = useState<"netSales" | "orderCount">("netSales");
   const chartRef = useRef<HTMLDivElement>(null);
@@ -233,7 +235,7 @@ export function RevenueOrderTrendChart({
   return (
     <ChartCard
       className="xl:col-span-2"
-      title="Revenue & Order Trends"
+      title={title}
       description={`${granularityLabel} trend across the selected period`}
       action={
         <div className="bg-secondary inline-flex rounded-xl p-1">

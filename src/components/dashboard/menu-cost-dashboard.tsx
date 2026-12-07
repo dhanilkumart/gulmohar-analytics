@@ -79,6 +79,11 @@ export function MenuCostDashboard() {
 
   // Filters
   const [itemSearch, setItemSearch] = useState("");
+  const [costingSearch, setCostingSearch] = useState("");
+  const [costingSort, setCostingSort] = useState<{
+    key: "name" | "category" | "sellingPrice" | "currentCost";
+    dir: "asc" | "desc";
+  } | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [historySearch, setHistorySearch] = useState("");
@@ -153,6 +158,47 @@ export function MenuCostDashboard() {
     const q = posSearch.trim().toLowerCase();
     return data.unmatchedPosItems.filter((p) => !q || p.itemName.toLowerCase().includes(q));
   }, [data, posSearch]);
+
+  const filteredCostingItems = useMemo(() => {
+    if (!data) return [];
+    const q = costingSearch.trim().toLowerCase();
+    const list = q ? data.menuItems.filter((item) => item.name.toLowerCase().includes(q)) : [...data.menuItems];
+
+    if (!costingSort) {
+      return list.sort((a, b) => {
+        const aMissing = a.currentCost === null ? 0 : 1;
+        const bMissing = b.currentCost === null ? 0 : 1;
+        if (aMissing !== bMissing) return aMissing - bMissing;
+        return a.name.localeCompare(b.name);
+      });
+    }
+
+    const dir = costingSort.dir === "asc" ? 1 : -1;
+    return list.sort((a, b) => {
+      switch (costingSort.key) {
+        case "name":
+          return a.name.localeCompare(b.name) * dir;
+        case "category":
+          return (a.categoryName ?? "").localeCompare(b.categoryName ?? "") * dir;
+        case "sellingPrice":
+          return (a.sellingPrice - b.sellingPrice) * dir;
+        case "currentCost": {
+          if (a.currentCost === null && b.currentCost === null) return 0;
+          if (a.currentCost === null) return 1 * dir;
+          if (b.currentCost === null) return -1 * dir;
+          return (a.currentCost - b.currentCost) * dir;
+        }
+      }
+    });
+  }, [data, costingSearch, costingSort]);
+
+  const toggleCostingSort = (key: "name" | "category" | "sellingPrice" | "currentCost") => {
+    setCostingSort((prev) =>
+      prev && prev.key === key
+        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: "asc" }
+    );
+  };
 
   const filteredHistory = useMemo(() => {
     if (!data) return [];
@@ -422,20 +468,60 @@ export function MenuCostDashboard() {
               <CardTitle>Dish Costing</CardTitle>
               <CardDescription>Set or update dish cost with a Starting From date. Historical costs are preserved.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              <Input
+                placeholder="Search by dish name..."
+                value={costingSearch}
+                onChange={(e) => setCostingSearch(e.target.value)}
+                className="max-w-xs"
+              />
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Dish Name</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Selling Price</TableHead>
-                    <TableHead>Current Dish Cost</TableHead>
+                    <TableHead className="w-16">S.No.</TableHead>
+                    <TableHead>
+                      <button
+                        type="button"
+                        onClick={() => toggleCostingSort("name")}
+                        className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground"
+                      >
+                        Dish Name {costingSort?.key === "name" ? (costingSort.dir === "asc" ? "↑" : "↓") : "↕"}
+                      </button>
+                    </TableHead>
+                    <TableHead>
+                      <button
+                        type="button"
+                        onClick={() => toggleCostingSort("category")}
+                        className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground"
+                      >
+                        Category {costingSort?.key === "category" ? (costingSort.dir === "asc" ? "↑" : "↓") : "↕"}
+                      </button>
+                    </TableHead>
+                    <TableHead>
+                      <button
+                        type="button"
+                        onClick={() => toggleCostingSort("sellingPrice")}
+                        className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground"
+                      >
+                        Selling Price {costingSort?.key === "sellingPrice" ? (costingSort.dir === "asc" ? "↑" : "↓") : "↕"}
+                      </button>
+                    </TableHead>
+                    <TableHead>
+                      <button
+                        type="button"
+                        onClick={() => toggleCostingSort("currentCost")}
+                        className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground"
+                      >
+                        Current Dish Cost {costingSort?.key === "currentCost" ? (costingSort.dir === "asc" ? "↑" : "↓") : "↕"}
+                      </button>
+                    </TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.menuItems.map((item) => (
+                  {filteredCostingItems.map((item, idx) => (
                     <TableRow key={item.id}>
+                      <TableCell className="text-muted-foreground">{idx + 1}</TableCell>
                       <TableCell className="font-medium">{item.name}</TableCell>
                       <TableCell>{item.categoryName ?? "—"}</TableCell>
                       <TableCell>₹{item.sellingPrice.toFixed(2)}</TableCell>

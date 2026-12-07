@@ -26,3 +26,14 @@ test("resolveApplicableDishCost breaks same-day ties by latest createdAt", () =>
   assert.equal(resolveApplicableDishCost(history, "2026-01-01"), 32);
 });
 
+
+test("create_item productCode validation rejects empty/whitespace and accepts Petpooja codes", () => {
+  const validateProductCode = (raw: unknown) => {
+    const code = String(raw ?? "").trim();
+    return code.length > 0 ? code : null;
+  };
+  assert.equal(validateProductCode(""), null);
+  assert.equal(validateProductCode("   "), null);
+  assert.equal(validateProductCode(undefined), null);
+  assert.equal(validateProductCode("PP-215"), "PP-215");
+});

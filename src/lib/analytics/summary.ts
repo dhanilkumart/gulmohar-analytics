@@ -4,8 +4,6 @@ import type { SalesScope } from "@/lib/data/sales";
 import type { DateRange } from "./date-range";
 import { getSalesInRange, getNetSales } from "./sales";
 import { getProductProfitability, getUnmappedSalesSummary } from "./profitability";
-import { getWastageInRange, getWastageCostSummary } from "./wastage";
-import { getBreakageInRange, getBreakageCostSummary } from "./breakage";
 import { getOperatingCostsInRange, getTotalOperatingCosts } from "./operating-costs";
 import {
   getEstimatedOperationalContribution,
@@ -29,13 +27,11 @@ export async function getOperationalContributionForRange(
   range: DateRange,
   scope?: SalesScope
 ): Promise<OperationalContributionForRange> {
-  const [salesInRange, productProfitability, unmappedSummary, wastageInRange, breakageInRange, operatingCostsInRange] =
+  const [salesInRange, productProfitability, unmappedSummary, operatingCostsInRange] =
     await Promise.all([
       getSalesInRange(range, scope),
       getProductProfitability(range, scope),
       scope ? getUnmappedSalesSummary(range, scope) : Promise.resolve({ unmappedItemCount: 0, unmappedQuantity: 0, unmappedRevenue: 0 }),
-      getWastageInRange(range, scope),
-      getBreakageInRange(range, scope),
       getOperatingCostsInRange(range, scope?.outletId),
     ]);
 
@@ -45,17 +41,14 @@ export async function getOperationalContributionForRange(
   const foodCost = hasIncompleteCosting
     ? null
     : productProfitability.reduce((sum, p) => sum + (p.foodCost ?? 0), 0);
-  const wastageSummary = getWastageCostSummary(wastageInRange);
-  const breakageSummary = getBreakageCostSummary(breakageInRange);
-  const wastageCost = wastageSummary.totalCost;
-  const breakageCost = breakageSummary.totalCost;
+  // Wastage and breakage are quantity-only modules in this phase; do not deduct monetary values or fall back to mock data.
+  const wastageCost = 0;
+  const breakageCost = 0;
   const operatingCosts = getTotalOperatingCosts(operatingCostsInRange);
 
   const incompleteComponents: string[] = [];
   if (netSales === null) incompleteComponents.push("Sales");
   if (foodCost === null) incompleteComponents.push("Food Cost");
-  if (!wastageSummary.isComplete) incompleteComponents.push("Wastage");
-  if (!breakageSummary.isComplete) incompleteComponents.push("Breakage");
 
   const isComplete = incompleteComponents.length === 0;
 
@@ -65,8 +58,8 @@ export async function getOperationalContributionForRange(
     wastageCost,
     breakageCost,
     operatingCosts,
-    isWastageCostComplete: wastageSummary.isComplete,
-    isBreakageCostComplete: breakageSummary.isComplete,
+    isWastageCostComplete: true,
+    isBreakageCostComplete: true,
   });
 
   return {
@@ -76,8 +69,8 @@ export async function getOperationalContributionForRange(
     wastageCost,
     breakageCost,
     operatingCosts,
-    isWastageCostComplete: wastageSummary.isComplete,
-    isBreakageCostComplete: breakageSummary.isComplete,
+    isWastageCostComplete: true,
+    isBreakageCostComplete: true,
     contribution,
     isComplete,
     incompleteComponents,

@@ -184,7 +184,7 @@ export function DateRangeControl() {
                     type="button"
                     onClick={() => handleSelectPreset(preset.value)}
                     className={cn(
-                      "flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors text-left",
+                      "flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                       isActive
                         ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                         : "text-muted-foreground hover:bg-secondary hover:text-foreground"

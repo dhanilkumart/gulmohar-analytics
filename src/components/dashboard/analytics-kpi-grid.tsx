@@ -31,7 +31,9 @@ interface KpiDefinition {
     | "rose-pink";
   status: CompletenessStatus;
   statusNote: string;
-  formula: string;
+  description: string;
+  howCalculated: string;
+  references: string[];
   breakdown: KpiBreakdownRow[];
   missingInputs: string[];
   sparkline?: { date: string; value: number }[];
@@ -59,7 +61,11 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       gradient: "flame-red",
       status: "Complete",
       statusNote: "GST-inclusive · Successful orders",
-      formula: "SUM(SalesOrder.totalAmount) where status = 'Success'",
+      description: "Total value of successful orders, including GST and order charges.",
+      howCalculated: "Total Sales = Net Sales + Tax Collected − Discounts Applied + Charges & Round-off",
+      references: [
+        "Successful order totals, taxes, discounts, and charges recorded in the Orders and Sales Analytics pages.",
+      ],
       breakdown: [
         { label: "Successful Orders (GST-inclusive)", value: inr(data.totalSales) },
         { label: "Net Sales (GST-exclusive)", value: inr(data.netSales) },
@@ -75,33 +81,17 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       valueType: "currency",
     },
     {
-      id: "net-sales",
-      label: "Net Sales",
-      value: inr(data.netSales),
-      gradient: "burnt-orange",
-      status: "Complete",
-      statusNote: "GST-exclusive · Successful orders",
-      formula: "SUM(SalesOrder.coreTotal) where status = 'Success'",
-      breakdown: [
-        { label: "Net Sales (GST-exclusive)", value: inr(data.netSales) },
-        { label: "Total Sales (GST-inclusive)", value: inr(data.totalSales) },
-        { label: "Tax Excluded", value: inr(data.totalTax) },
-        { label: "Cancelled Invoice Value (Excluded)", value: inr(data.cancelledInvoiceValue) },
-        { label: "Complimentary Value (Excluded)", value: inr(data.complimentaryValue) },
-      ],
-      missingInputs: [],
-      sparkline: data.sparklines.netSales,
-      chartType: "area-line",
-      valueType: "currency",
-    },
-    {
       id: "net-orders",
       label: "Net Orders",
       value: num(data.netOrders),
       gradient: "saffron-amber",
       status: "Complete",
       statusNote: "Successful orders only",
-      formula: "COUNT(SalesOrder) where status = 'Success'",
+      description: "Total number of completed, successful orders in the selected period.",
+      howCalculated: "Net Orders = Count of successful orders (excluding cancelled and complimentary orders)",
+      references: [
+        "Order statuses and counts recorded in the Orders and Sales Analytics pages.",
+      ],
       breakdown: [
         { label: "Successful Orders", value: num(data.netOrders) },
         { label: "Cancelled Orders (Excluded)", value: num(data.cancelledOrderCount) },
@@ -127,7 +117,11 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         data.totalPax === null
           ? "No guest counts recorded"
           : `${paxCoveragePct}% of orders have pax`,
-      formula: "SUM(SalesOrder.noOfPersons) where status = 'Success' and noOfPersons > 0",
+      description: "Total number of guests recorded across successful orders.",
+      howCalculated: "Total Pax = Sum of recorded guest counts across successful orders",
+      references: [
+        "Guest counts recorded on orders in the Orders page.",
+      ],
       breakdown: [
         { label: "Total Recorded Pax", value: data.totalPax !== null ? num(data.totalPax) : "—" },
         { label: "Orders with Pax Recorded", value: num(data.paxRecordedOrders) },
@@ -156,7 +150,12 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         data.apc === null
           ? "Requires recorded pax"
           : `Based on ${paxCoveragePct}% pax coverage`,
-      formula: "Total Sales (GST-inclusive) / Total Pax",
+      description: "Average spending per guest, based on total sales and recorded guest counts.",
+      howCalculated: "APC = Total Sales¹ ÷ Total Recorded Pax²",
+      references: [
+        "¹ Successful order sales recorded in the Sales Analytics page.",
+        "² Guest counts recorded against orders in the Orders page.",
+      ],
       breakdown: [
         { label: "Total Sales (GST-inclusive)", value: inr(data.totalSales) },
         { label: "Total Recorded Pax", value: data.totalPax !== null ? num(data.totalPax) : "—" },
@@ -179,7 +178,11 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       gradient: "royal-violet",
       status: data.aov !== null ? "Complete" : "Unavailable",
       statusNote: "Total Sales / Net Orders",
-      formula: "Total Sales (GST-inclusive) / Net Orders",
+      description: "Average invoice value per successful order, including GST.",
+      howCalculated: "Average Order Value = Total Sales ÷ Net Orders",
+      references: [
+        "Successful order sales and counts recorded in the Sales Analytics page.",
+      ],
       breakdown: [
         { label: "Total Sales (GST-inclusive)", value: inr(data.totalSales) },
         { label: "Net Orders (Successful)", value: num(data.netOrders) },
@@ -188,6 +191,28 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       missingInputs: data.netOrders === 0 ? ["No successful orders recorded in this period."] : [],
       sparkline: data.sparklines.aov,
       chartType: "line",
+      valueType: "currency",
+    },
+    {
+      id: "average-sales",
+      label: "Average Sales",
+      value: data.averageSales !== null ? inr(data.averageSales) : "—",
+      gradient: "burnt-orange",
+      status: data.averageSales !== null ? "Complete" : "Unavailable",
+      statusNote: data.calendarDays > 0 ? `${num(data.calendarDays)} calendar days` : "Invalid date range",
+      description: "Average daily sales across all calendar days in the selected reporting period.",
+      howCalculated: "Average Sales = Total Sales ÷ Calendar Days in Selected Date Range",
+      references: [
+        "Successful order sales recorded in the Sales Analytics page.",
+      ],
+      breakdown: [
+        { label: "Total Sales (GST-inclusive)", value: inr(data.totalSales) },
+        { label: "Calendar Days (Inclusive, incl. closed days)", value: num(data.calendarDays) },
+        { label: "Average Sales / Day", value: data.averageSales !== null ? inr(data.averageSales) : "—" },
+      ],
+      missingInputs: data.calendarDays <= 0 ? ["Selected date range is invalid or empty."] : [],
+      sparkline: data.sparklines.totalSales,
+      chartType: "area-line",
       valueType: "currency",
     },
     {
@@ -200,7 +225,11 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         data.totalPurchases !== null
           ? `${num(data.purchaseEntryCount)} monthly entries`
           : "No purchase entries",
-      formula: "SUM(MonthlyPurchaseEntry.amount) for overlapping months",
+      description: "Total purchase amount recorded for the accounting months in the selected period.",
+      howCalculated: "Total Purchases = Sum of monthly purchase entries for overlapping accounting months",
+      references: [
+        "Monthly purchase entries recorded in the Purchases & Consumption page.",
+      ],
       breakdown: [
         { label: "Total Purchases", value: data.totalPurchases !== null ? inr(data.totalPurchases) : "—" },
         { label: "Purchase Entries", value: num(data.purchaseEntryCount) },
@@ -218,7 +247,11 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         data.totalConsumption !== null
           ? `${num(data.consumptionEntryCount)} monthly entries`
           : "No consumption entries",
-      formula: "SUM(MonthlyConsumptionEntry.amount) for overlapping months",
+      description: "Total consumption amount recorded for the accounting months in the selected period.",
+      howCalculated: "Total Consumption = Sum of monthly consumption entries for overlapping accounting months",
+      references: [
+        "Monthly consumption entries recorded in the Purchases & Consumption page.",
+      ],
       breakdown: [
         { label: "Total Consumption", value: data.totalConsumption !== null ? inr(data.totalConsumption) : "—" },
         { label: "Consumption Entries", value: num(data.consumptionEntryCount) },
@@ -237,12 +270,16 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       statusNote: data.contribution.isComplete
         ? "All cost inputs complete"
         : `Missing: ${data.contribution.incompleteComponents.join(", ")}`,
-      formula: "Net Sales - Food Cost - Wastage Cost - Breakage Cost - Operating Expenses",
+      description: "Estimated operational contribution after deducting food cost and operating expenses from Net Sales.",
+      howCalculated: "Estimated Contribution = Net Sales¹ − Food Cost² − Operating Expenses³",
+      references: [
+        "¹ GST-exclusive sales in the Sales Analytics page.",
+        "² Effective-dated material costs in the Profitability page.",
+        "³ Operating expenses in the Operating Expenses page.",
+      ],
       breakdown: [
         { label: "Net Sales (GST-exclusive)", value: inr(data.contribution.netSales) },
         { label: "Food Cost (Effective-dated)", value: inr(data.contribution.foodCost) },
-        { label: "Wastage Cost", value: inr(data.contribution.wastageCost) },
-        { label: "Breakage Cost", value: inr(data.contribution.breakageCost) },
         { label: "Operating Expenses", value: inr(data.contribution.operatingCosts) },
         { label: "Estimated Contribution", value: inr(data.contribution.contribution) },
       ],
@@ -257,7 +294,11 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       gradient: "saffron-amber",
       status: "Complete",
       statusNote: `${num(data.cancelledOrderCount)} cancelled · Excluded from sales`,
-      formula: "SUM(SalesOrder.totalAmount) where status = 'Cancelled'",
+      description: "Total invoice value of cancelled orders, tracked separately from realized sales.",
+      howCalculated: "Cancelled Invoice Value = Sum of invoice totals for cancelled orders",
+      references: [
+        "Cancelled and complimentary order records in the Orders page.",
+      ],
       breakdown: [
         { label: "Cancelled Invoice Value", value: inr(data.cancelledInvoiceValue) },
         { label: "Cancelled Order Count", value: num(data.cancelledOrderCount) },
@@ -290,6 +331,7 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
                     label={kpi.label}
                     valueType={kpi.valueType ?? "currency"}
                     className="h-10 w-full"
+                    confineTooltip
                   />
                 ) : undefined
               }
@@ -308,7 +350,7 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
               <button
                 type="button"
                 onClick={() => setSelectedId(kpi.id)}
-                className="text-primary hover:underline inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-medium"
+                className="text-primary hover:underline inline-flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 View details
                 <ChevronRight className="h-3 w-3" />
@@ -322,9 +364,9 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         <SheetContent className="overflow-y-auto p-6 sm:max-w-md">
           {selectedKpi ? (
             <>
-              <SheetHeader className="pr-6 text-left">
+              <SheetHeader className="p-0 pr-6 text-left">
                 <SheetTitle>{selectedKpi.label}</SheetTitle>
-                <SheetDescription>{selectedKpi.formula}</SheetDescription>
+                <SheetDescription>{selectedKpi.description}</SheetDescription>
               </SheetHeader>
               <div className="mt-4 space-y-4 text-sm">
                 <div className="flex items-center justify-between gap-4 rounded-lg border p-3.5">
@@ -354,6 +396,52 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
                     </ul>
                   </div>
                 )}
+
+                <div className="space-y-2 rounded-lg border border-border/80 bg-muted/40 p-3 text-xs">
+                  <div className="space-y-1">
+                    <p className="font-semibold text-foreground">How this is calculated</p>
+                    <p className="text-muted-foreground">{selectedKpi.howCalculated}</p>
+                  </div>
+                  {selectedKpi.references.length > 0 && (
+                    <div className="space-y-1 border-t border-border/60 pt-2">
+                      <p className="font-semibold text-foreground">References</p>
+                      <ul className="space-y-0.5 text-muted-foreground">
+                        {selectedKpi.references.map((ref) => (
+                          <li key={ref}>{ref}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {selectedKpi.id === "total-sales" && (
+                    <>
+                      <div className="space-y-1.5 border-t border-border/60 pt-2">
+                        <p className="font-semibold text-foreground">Understanding the calculation</p>
+                        <div className="space-y-1 text-muted-foreground">
+                          <p>
+                            <span className="font-medium text-foreground">Tax Collected (+):</span> GST collected from customers is added to Net Sales to arrive at the GST-inclusive sales value.
+                          </p>
+                          <p>
+                            <span className="font-medium text-foreground">Discounts Applied (−):</span> Discounts reduce the amount payable by customers, so they are deducted from sales.
+                          </p>
+                          <p>
+                            <span className="font-medium text-foreground">Charges &amp; Round-off (+/−):</span> Additional charges increase the bill, while round-off adjustments may increase or decrease the final amount. These adjustments are reflected in the order total.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5 border-t border-border/60 pt-2">
+                        <p className="font-semibold text-foreground">Why some values are excluded</p>
+                        <div className="space-y-1 text-muted-foreground">
+                          <p>
+                            <span className="font-medium text-foreground">Cancelled Invoice Value:</span> Cancelled orders are excluded from successful sales and tracked separately. If food prepared for a cancelled order is discarded, its actual wastage cost should be recorded separately in the Wastage page. The cancelled invoice value itself is not the wastage value.
+                          </p>
+                          <p>
+                            <span className="font-medium text-foreground">Complimentary Value:</span> Complimentary orders are excluded from realized sales and order counts, and are tracked separately so they do not overstate revenue.
+                          </p>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </>
           ) : null}

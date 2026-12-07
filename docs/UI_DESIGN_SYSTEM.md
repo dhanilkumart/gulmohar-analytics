@@ -65,3 +65,29 @@
 2. **KPI Cards:** Some pages use `Card` directly for summary metrics instead of `KpiCard` from `ui-kit.tsx`. Gradually migrate summary cards to `KpiCard`.
 3. **Tables:** Some pages use raw `Table` directly instead of `DataTable`. Standardize sortable/paginated tables on `DataTable`.
 
+
+---
+
+## Mandatory UI Review Checklist
+
+Before marking any UI task complete:
+1. **Functional verification** — Verify all actions, forms, filters, and empty/loading/error states.
+2. **Visual consistency review** — Confirm spacing, alignment, typography, and colors match this design system and shared `src/components/ui/` primitives.
+3. **Responsive verification** — Check desktop and mobile viewports for overflow, clipping, and wrapping.
+4. **Interactive state verification** — Confirm `cursor-pointer` on clickable controls, `cursor-not-allowed` on disabled controls, and clear hover/active states.
+5. **Accessibility checks** — Verify keyboard navigation and `focus-visible` rings (`focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50`).
+6. **TypeScript and relevant test checks** — Run `npx tsc --noEmit` and relevant tests after the final edit.
+
+### KPI Detail Sidebar Standards
+
+- Use client-friendly language in all KPI detail sidebars (no database fields, SQL, Prisma models, or developer expressions).
+- Preserve existing KPI values, breakdowns, and missing-input disclosures.
+- Include a subtle calculation information box at the bottom with **How this is calculated** and **References** pointing to the actual verification pages.
+- Reference & superscript rule: omit superscripts when one combined reference is sufficient; use sequential superscripts (¹, ², ³) only when multiple distinct references require separate explanations.
+
+### Tier 1 KPI & Currency Standards
+
+- **Tier 1 KPI list (10 cards):** `Total Sales`, `Net Orders`, `Total Pax`, `APC`, `Average Order Value`, `Average Sales`, `Total Purchases`, `Total Consumption`, `Estimated Contribution`, `Cancelled Invoice Value` (`Net Sales` is internal-only).
+- **Average Sales:** `Total Sales (GST-inclusive) ÷ inclusive calendar days` (including closed days).
+- **Wastage & breakage:** Quantity-only; never deducted as monetary expenses in `Estimated Contribution` or P&L.
+- **Currency formatting:** Always use `inr()` from `src/lib/format.ts` (`₹`, Indian number grouping, 2 decimal places by default).

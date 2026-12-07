@@ -19,6 +19,7 @@ export interface KpiMiniChartProps {
   label: string;
   valueType?: ValueFormatterType;
   className?: string;
+  confineTooltip?: boolean;
 }
 
 function formatTooltipValue(val: number, type: ValueFormatterType = "number"): string {
@@ -49,6 +50,7 @@ export function KpiMiniChart({
   label,
   valueType = "number",
   className,
+  confineTooltip = false,
 }: KpiMiniChartProps) {
   const chartRef = useRef<HTMLDivElement>(null);
   const chartInstance = useRef<echarts.ECharts | null>(null);
@@ -171,27 +173,63 @@ export function KpiMiniChart({
             type: "dashed",
           },
         },
-        position: (pos, _params, _dom, _rect, size) => {
-          if (!pos || !size) return [0, 0];
-          const [cursorX, cursorY] = pos;
-          const [tooltipW, tooltipH] = size.contentSize;
-          const [viewW, viewH] = size.viewSize;
+        ...(confineTooltip
+          ? {
+              appendToBody: true,
+              confine: false,
+              position: (pos: number[], _params: unknown, _dom: unknown, _rect: unknown, size: { contentSize: number[] }) => {
+                if (!pos || !size || !chartRef.current) return [0, 0];
+                const chartRect = chartRef.current.getBoundingClientRect();
+                const [cursorX, cursorY] = pos;
+                const [tooltipW, tooltipH] = size.contentSize;
+                const viewportW = document.documentElement.clientWidth;
+                const viewportH = window.innerHeight;
+                const pad = 8;
 
-          // Horizontal: center tooltip horizontally relative to cursor, clamp inside view bounds
-          let x = cursorX - tooltipW / 2;
-          if (x < 2) x = 2;
-          if (x + tooltipW > viewW - 2) x = Math.max(2, viewW - tooltipW - 2);
+                const viewportCursorX = chartRect.left + cursorX;
+                let viewportX = viewportCursorX - tooltipW / 2;
+                if (viewportX + tooltipW > viewportW - pad) {
+                  viewportX = viewportCursorX - tooltipW - pad;
+                }
+                if (viewportX < pad) {
+                  viewportX = pad;
+                }
 
-          // Vertical: 10-12px below cursor; if insufficient space below, place above cursor
-          const offset = 10;
-          let y = cursorY + offset;
-          if (y + tooltipH > viewH - 2) {
-            y = cursorY - tooltipH - offset;
-          }
+                const viewportCursorY = chartRect.top + cursorY;
+                let viewportY = viewportCursorY + 10;
+                if (viewportY + tooltipH > viewportH - pad) {
+                  viewportY = viewportCursorY - tooltipH - 10;
+                }
+                if (viewportY < pad) {
+                  viewportY = pad;
+                }
 
-          return [x, y];
-        },
-        confine: false, // Position calculation handles bounding within/around card without clipping
+                return [viewportX - chartRect.left, viewportY - chartRect.top];
+              },
+            }
+          : {
+              position: (pos: number[], _params: unknown, _dom: unknown, _rect: unknown, size: { contentSize: number[]; viewSize: number[] }) => {
+                if (!pos || !size) return [0, 0];
+                const [cursorX, cursorY] = pos;
+                const [tooltipW, tooltipH] = size.contentSize;
+                const [viewW, viewH] = size.viewSize;
+
+                // Horizontal: center tooltip horizontally relative to cursor, clamp inside view bounds
+                let x = cursorX - tooltipW / 2;
+                if (x < 2) x = 2;
+                if (x + tooltipW > viewW - 2) x = Math.max(2, viewW - tooltipW - 2);
+
+                // Vertical: 10-12px below cursor; if insufficient space below, place above cursor
+                const offset = 10;
+                let y = cursorY + offset;
+                if (y + tooltipH > viewH - 2) {
+                  y = cursorY - tooltipH - offset;
+                }
+
+                return [x, y];
+              },
+              confine: false, // Position calculation handles bounding within/around card without clipping
+            }),
         padding: [3, 6],
         backgroundColor: "rgba(15, 23, 42, 0.94)", // Slate-900 high contrast
         borderColor: "rgba(255, 255, 255, 0.15)",

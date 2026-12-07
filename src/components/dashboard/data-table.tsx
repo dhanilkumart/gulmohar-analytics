@@ -108,6 +108,10 @@ export function DataTable<T>({
   loading = false,
   onRowClick,
   emptyMessage = "No rows match your filters.",
+  compact = false,
+  hidePagination = false,
+  stickyHeader = false,
+  scrollAreaClassName,
   toolbar,
   error,
   rowKey,
@@ -120,6 +124,10 @@ export function DataTable<T>({
   loading?: boolean;
   onRowClick?: (row: T) => void;
   emptyMessage?: string;
+  compact?: boolean;
+  hidePagination?: boolean;
+  stickyHeader?: boolean;
+  scrollAreaClassName?: string;
   toolbar?: ReactNode;
   error?: string;
   rowKey?: (row: T) => string;
@@ -209,9 +217,9 @@ export function DataTable<T>({
       ) : visible.length === 0 ? (
         <EmptyState title="No results" message={emptyMessage} />
       ) : (
-        <div className="-mx-1 overflow-x-auto px-1">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
-            <thead>
+        <div className={cn("-mx-1 overflow-x-auto px-1", scrollAreaClassName)}>
+          <table className={cn("w-full border-collapse text-sm", !compact && "min-w-[640px]")}>
+            <thead className={cn(stickyHeader && "bg-card sticky top-0 z-10")}>
               <tr className="border-border border-b">
                 {columns.map((c) => (
                   <th
@@ -253,10 +261,21 @@ export function DataTable<T>({
               {visible.map((row, i) => (
                 <tr
                   key={rowKey?.(row) ?? i}
-                  onClick={() => onRowClick?.(row)}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onRowClick(row);
+                          }
+                        }
+                      : undefined
+                  }
                   className={cn(
                     "border-border/70 border-b transition-colors last:border-0",
-                    onRowClick && "hover:bg-secondary/70 cursor-pointer"
+                    onRowClick && "hover:bg-secondary/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   )}
                 >
                   {columns.map((c) => (

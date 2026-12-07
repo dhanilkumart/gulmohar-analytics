@@ -8,7 +8,7 @@
 
 export const inr = (value: number | null | undefined, opts: { compact?: boolean; decimals?: number } = {}) => {
   if (value === null || value === undefined) return "—";
-  const { compact = false, decimals = 0 } = opts;
+  const { compact = false, decimals = 2 } = opts;
   if (compact) {
     const abs = Math.abs(value);
     if (abs >= 10000000) return `₹${(value / 10000000).toFixed(2)}Cr`;

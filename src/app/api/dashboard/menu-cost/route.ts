@@ -136,6 +136,14 @@ export async function POST(request: Request) {
         }
       }
 
+      const productCode = String(body.productCode ?? "").trim();
+      if (action === "create_item" && !productCode) {
+        return NextResponse.json(
+          { error: "A valid Petpooja product code (productCode) is required." },
+          { status: 400 }
+        );
+      }
+
       const saved = await prisma.$transaction(async (tx) => {
         const product =
           action === "create_item"
@@ -143,7 +151,7 @@ export async function POST(request: Request) {
                 data: {
                   organizationId: user!.organizationId,
                   categoryId,
-                  productCode: String(body.productCode ?? "").trim() || `DISH-${Date.now().toString().slice(-6)}`,
+                  productCode,
                   name,
                   defaultSellingPrice: new Prisma.Decimal(sellingPrice.toFixed(2)),
                   unit,

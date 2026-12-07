@@ -53,5 +53,5 @@ next-env.d.ts
 /tmp/
 
 # Local-only documentation
-# /docs/
-/docs/archive/
+#/docs/
+#/docs/archive/

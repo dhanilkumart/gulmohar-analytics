@@ -4,6 +4,84 @@ import { prisma } from "@/lib/db/client";
 import type { SalesScope } from "@/lib/data/sales";
 import type { DateRange } from "./date-range";
 import { getOperationalContributionForRange, type OperationalContributionForRange } from "./summary";
+import { getSalesTrend, getOrdersTrend } from "./sales";
+import { getProductProfitability, getUnmappedSalesSummary } from "./profitability";
+import { getCategoriesFromDatabase } from "@/lib/data/categories";
+import { resolveTrendGranularity, type TrendGranularity } from "./date-range";
+
+export interface CategorySalesRow {
+  categoryId: string;
+  categoryName: string;
+  quantity: number;
+  amount: number;
+}
+
+export interface Tier2SalesAnalysisData {
+  trend: { period: string; netSales: number; orderCount: number }[];
+  granularity: TrendGranularity;
+  categories: CategorySalesRow[];
+}
+
+export function aggregateCategorySales(
+  products: { categoryId: string; quantitySold: number; revenue: number }[],
+  categoryNameById: Map<string, string>,
+  unmapped?: { unmappedItemCount: number; unmappedQuantity: number; unmappedRevenue: number }
+): CategorySalesRow[] {
+  const byCategory = new Map<string, { quantity: number; amount: number }>();
+
+  for (const p of products) {
+    const existing = byCategory.get(p.categoryId) ?? { quantity: 0, amount: 0 };
+    existing.quantity += p.quantitySold;
+    existing.amount += p.revenue;
+    byCategory.set(p.categoryId, existing);
+  }
+
+  const rows: CategorySalesRow[] = Array.from(byCategory.entries()).map(([categoryId, agg]) => ({
+    categoryId,
+    categoryName: categoryNameById.get(categoryId) ?? categoryId,
+    quantity: agg.quantity,
+    amount: agg.amount,
+  }));
+
+  if (unmapped && unmapped.unmappedItemCount > 0 && (unmapped.unmappedQuantity > 0 || unmapped.unmappedRevenue > 0)) {
+    rows.push({
+      categoryId: "__uncategorized__",
+      categoryName: "Uncategorized",
+      quantity: unmapped.unmappedQuantity,
+      amount: unmapped.unmappedRevenue,
+    });
+  }
+
+  return rows.sort((a, b) => b.amount - a.amount);
+}
+
+export async function getTier2SalesAnalysisData(
+  range: DateRange,
+  scope: SalesScope
+): Promise<Tier2SalesAnalysisData> {
+  const [salesTrend, ordersTrend, productProfitability, categories, unmappedSummary] = await Promise.all([
+    getSalesTrend(range, undefined, scope),
+    getOrdersTrend(range, undefined, scope),
+    getProductProfitability(range, scope),
+    getCategoriesFromDatabase(scope),
+    getUnmappedSalesSummary(range, scope),
+  ]);
+
+  const ordersByPeriod = new Map(ordersTrend.map((p) => [p.period, p.orderCount]));
+  const trend = salesTrend.map((p) => ({
+    period: p.period,
+    netSales: p.netSales,
+    orderCount: ordersByPeriod.get(p.period) ?? 0,
+  }));
+
+  const categoryNameById = new Map(categories.map((c) => [c.category_id, c.name]));
+
+  return {
+    trend,
+    granularity: resolveTrendGranularity(range),
+    categories: aggregateCategorySales(productProfitability, categoryNameById, unmappedSummary),
+  };
+}
 
 export interface DailySparkPoint {
   date: string;
@@ -25,6 +103,9 @@ export interface AnalyticsKpiDashboardData {
   apc: number | null;
   // 6. Average Order Value (Total Sales / Net Orders)
   aov: number | null;
+  // 6. Average Sales (Total Sales / inclusive calendar days)
+  averageSales: number | null;
+  calendarDays: number;
   // 7. Total Purchases
   totalPurchases: number | null;
   purchaseEntryCount: number;
@@ -70,6 +151,15 @@ function monthKeysInRange(range: DateRange): string[] {
     }
   }
   return keys;
+}
+
+export function countInclusiveCalendarDays(range: DateRange): number {
+  const start = new Date(`${range.from}T00:00:00.000Z`);
+  const end = new Date(`${range.to}T00:00:00.000Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+    return 0;
+  }
+  return Math.floor((end.getTime() - start.getTime()) / 86_400_000) + 1;
 }
 
 export async function getAnalyticsKpiDashboardData(
@@ -190,6 +280,9 @@ export async function getAnalyticsKpiDashboardData(
   const apc = resolvedTotalPax && resolvedTotalPax > 0 ? totalSales / resolvedTotalPax : null;
   const aov = netOrders > 0 ? totalSales / netOrders : null;
 
+  const calendarDays = countInclusiveCalendarDays(range);
+  const averageSales = calendarDays > 0 ? totalSales / calendarDays : null;
+
   const totalPurchases =
     purchaseAgg._count > 0 ? Number(purchaseAgg._sum.amount ?? 0) : null;
   const totalConsumption =
@@ -204,6 +297,8 @@ export async function getAnalyticsKpiDashboardData(
     paxRecordedOrders,
     apc,
     aov,
+    averageSales,
+    calendarDays,
     totalPurchases,
     purchaseEntryCount: purchaseAgg._count,
     totalConsumption,

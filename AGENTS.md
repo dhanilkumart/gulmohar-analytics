@@ -44,3 +44,28 @@ These rules apply to all repository work, whether or not a skill is activated. W
 - Do not introduce another UI component library, icon library, or styling framework. Do not introduce new visual patterns without reviewing `docs/UI_DESIGN_SYSTEM.md`.
 - When a shared component needs improvement or a new variant, extend the central component rather than creating a local duplicate.
 - Keep business logic and page-specific functionality separate from shared UI primitives, and verify visual consistency (hover, focus, active, disabled, and responsive states) after every implementation.
+
+### Mandatory UI Implementation & Review Checklist
+
+Every UI task (new pages/components, modifications to existing UI, UI bug fixes, and future modules) must be verified against this checklist before completion:
+1. **Functional verification:** All interactive controls, forms, filters, and data states work end-to-end.
+2. **Visual consistency review:** Spacing, alignment, typography, borders, and colors match `docs/UI_DESIGN_SYSTEM.md` and reuse shared `src/components/ui/` primitives.
+3. **Responsive verification:** Desktop and mobile layouts render without horizontal overflow, clipped content, or overlapping controls.
+4. **Interactive state verification:** Clickable elements use `cursor-pointer`; disabled elements show `cursor-not-allowed` and reduced opacity; hover and active states provide clear feedback.
+5. **Accessibility checks:** Keyboard navigation (`Tab`, `Enter`, `Space`) and `focus-visible` indicators work on all interactive elements using semantic HTML.
+6. **TypeScript and relevant test checks:** `npx tsc --noEmit` and relevant tests pass after the final edit.
+
+### KPI Detail Sidebar Standards
+
+- KPI sidebars must use client-friendly language; never expose database fields, SQL, Prisma models, or developer-oriented expressions.
+- Existing KPI values, breakdowns, and missing-input information must be preserved.
+- Every relevant KPI sidebar must include a short calculation explanation ("How this is calculated") and verification references pointing to the actual application pages.
+- Calculation explanations must accurately represent the implemented business logic.
+- Reference & superscript rule: omit superscripts when a single plain-language reference is sufficient; use sequential superscripts (¹, ², ³) only when multiple distinct references need separate explanations, with each superscript mapping to exactly one reference.
+
+### Tier 1 Business Overview & Currency Standards
+
+- **Tier 1 KPI standard:** Display exactly these 10 cards in order: `1. Total Sales`, `2. Net Orders`, `3. Total Pax`, `4. APC`, `5. Average Order Value`, `6. Average Sales`, `7. Total Purchases`, `8. Total Consumption`, `9. Estimated Contribution`, `10. Cancelled Invoice Value`. `Net Sales` is an internal calculation input, not a separate Tier 1 card.
+- **Average Sales standard:** `Average Sales = GST-inclusive Total Sales ÷ inclusive calendar days` in the selected reporting period, including closed days.
+- **Wastage and breakage standard:** Quantity-only modules in the current phase; their values must not be included as monetary deductions in `Estimated Contribution` or P&L.
+- **Currency standard:** All frontend monetary amounts use the shared `inr()` formatter (`₹`), Indian number grouping, and two decimal places by default (`₹5,000.00`).
