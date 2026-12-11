@@ -93,7 +93,7 @@ export async function getWastage(options?: WastageFilterOptions): Promise<Wastag
       return {
         wastage_id: r.id,
         date: dateStr,
-        product_id: r.preparationItem?.code || r.preparationItemId,
+        product_id: r.preparationItem?.code || r.preparationItemId || r.wastageItemId || "",
         quantity: Number(r.wastedQuantity),
         unit: r.preparationItem?.unit || "portion",
         reason: r.reason,

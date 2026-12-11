@@ -109,7 +109,7 @@ export async function POST(request: Request) {
 
       await validateRestaurantDepartment(context, item.departmentId || null);
 
-      return await tx.wastageRecord.create({
+      const created = await tx.wastageRecord.create({
         data: {
           outletId: authorizedOutlet.id,
           preparationItemId: item.id,
@@ -127,6 +127,21 @@ export async function POST(request: Request) {
           outlet: { select: { code: true } },
         },
       });
+      if (typeof body.session === "string" && ["Breakfast", "Lunch", "Dinner"].includes(body.session)) {
+        await tx.$executeRawUnsafe(
+          `UPDATE wastage_records SET session = $1 WHERE id = $2::uuid`,
+          body.session,
+          created.id
+        );
+      }
+      if (typeof body.entryUnit === "string" && ["grams", "No.s"].includes(body.entryUnit)) {
+        await tx.$executeRawUnsafe(
+          `UPDATE wastage_records SET entry_unit = $1 WHERE id = $2::uuid`,
+          body.entryUnit,
+          created.id
+        );
+      }
+      return created;
     });
 
     return NextResponse.json({
@@ -135,8 +150,8 @@ export async function POST(request: Request) {
       record: {
         id: newRecord.id,
         date: newRecord.date.toISOString().split("T")[0],
-        itemName: newRecord.preparationItem.name,
-        unit: newRecord.preparationItem.unit,
+        itemName: newRecord.preparationItem?.name ?? "Unknown Item",
+        unit: newRecord.preparationItem?.unit ?? "",
         wastedQuantity: Number(newRecord.wastedQuantity),
         reason: newRecord.reason,
         notes: newRecord.notes || "",

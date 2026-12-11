@@ -56,12 +56,12 @@ export async function GET(request: Request) {
     const mapped = records.map((r) => ({
       id: r.id,
       date: r.date.toISOString().split("T")[0],
-      itemId: r.preparationItemId,
-      itemName: r.preparationItem.name,
-      itemCode: r.preparationItem.code,
-      unit: r.preparationItem.unit,
+      itemId: r.preparationItemId ?? "",
+      itemName: r.preparationItem?.name ?? "Unknown Item",
+      itemCode: r.preparationItem?.code ?? "",
+      unit: r.preparationItem?.unit ?? "",
       quantity: Number(r.quantity),
-      standardCost: r.preparationItem.standardCost !== null ? Number(r.preparationItem.standardCost) : null,
+      standardCost: r.preparationItem?.standardCost !== null && r.preparationItem?.standardCost !== undefined ? Number(r.preparationItem.standardCost) : null,
       notes: r.notes || "",
       outletId: r.outletId,
       outletCode: r.outlet.code,
@@ -157,9 +157,9 @@ export async function POST(request: Request) {
         id: newLog.id,
         date: newLog.date.toISOString().split("T")[0],
         itemId: newLog.preparationItemId,
-        itemName: newLog.preparationItem.name,
-        itemCode: newLog.preparationItem.code,
-        unit: newLog.preparationItem.unit,
+        itemName: newLog.preparationItem?.name ?? "Unknown Item",
+        itemCode: newLog.preparationItem?.code ?? "",
+        unit: newLog.preparationItem?.unit ?? "",
         quantity: Number(newLog.quantity),
         notes: newLog.notes || "",
         outletCode: newLog.outlet.code,
@@ -245,7 +245,7 @@ export async function PUT(request: Request) {
     if (newTotalPrepared < totalWasted) {
       return NextResponse.json(
         {
-          error: `Cannot reduce prepared quantity to ${qty}. Existing wastage of ${totalWasted} ${existing.preparationItem.unit} would exceed available preparation.`,
+          error: `Cannot reduce prepared quantity to ${qty}. Existing wastage of ${totalWasted} ${existing.preparationItem?.unit ?? ""} would exceed available preparation.`,
         },
         { status: 400 }
       );
@@ -273,9 +273,9 @@ export async function PUT(request: Request) {
         id: updated.id,
         date: updated.date.toISOString().split("T")[0],
         itemId: updated.preparationItemId,
-        itemName: updated.preparationItem.name,
-        itemCode: updated.preparationItem.code,
-        unit: updated.preparationItem.unit,
+        itemName: updated.preparationItem?.name ?? "Unknown Item",
+        itemCode: updated.preparationItem?.code ?? "",
+        unit: updated.preparationItem?.unit ?? "",
         quantity: Number(updated.quantity),
         notes: updated.notes || "",
         outletCode: updated.outlet.code,
@@ -354,7 +354,7 @@ export async function DELETE(request: Request) {
     if (remainingPrep < totalWasted) {
       return NextResponse.json(
         {
-          error: `Cannot delete preparation record. Remaining preparation (${remainingPrep} ${existing.preparationItem.unit}) would be less than recorded wastage (${totalWasted} ${existing.preparationItem.unit}).`,
+          error: `Cannot delete preparation record. Remaining preparation (${remainingPrep} ${existing.preparationItem?.unit ?? ""}) would be less than recorded wastage (${totalWasted} ${existing.preparationItem?.unit ?? ""}).`,
         },
         { status: 400 }
       );

@@ -29,6 +29,10 @@ export type OutletResolutionResult =
 /**
  * Matching strategy by which a product was resolved.
  */
+function normalizeShortCode(code: string | null | undefined): string {
+  return (code ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 export type ProductMatchMethod =
   | "outlet_setting_item_id"
   | "org_product_code"
@@ -150,49 +154,27 @@ export class PetpoojaResolver {
       itemName: string;
     }
   ): Promise<ProductResolutionResult> {
-    const itemId = item.petpoojaItemId?.trim();
-    const itemCode = item.petpoojaItemCode?.trim();
+    const normalizedItemCode = normalizeShortCode(item.petpoojaItemCode);
 
-    // Priority 1: Check OutletProductSetting for this outlet
-    if (itemId) {
-      const setting = await this.prisma.outletProductSetting.findFirst({
+    if (normalizedItemCode) {
+      const candidates = await this.prisma.product.findMany({
         where: {
-          outletId: outlet.outletId,
-          petpoojaItemId: itemId,
-        },
-        select: {
-          productId: true,
-        },
-      });
-
-      if (setting?.productId) {
-        return {
-          productId: setting.productId,
-          matchMethod: "outlet_setting_item_id",
-          petpoojaItemId: item.petpoojaItemId,
-          petpoojaItemCode: item.petpoojaItemCode,
-          itemName: item.itemName,
-        };
-      }
-    }
-
-    // Priority 2: Check organization-level Product.productCode
-    if (itemCode) {
-      const product = await this.prisma.product.findUnique({
-        where: {
-          organizationId_productCode: {
-            organizationId: outlet.organizationId,
-            productCode: itemCode,
-          },
+          organizationId: outlet.organizationId,
+          petpoojaShortCode: { not: null },
         },
         select: {
           id: true,
+          petpoojaShortCode: true,
         },
       });
 
-      if (product?.id) {
+      const matches = candidates.filter(
+        (p) => normalizeShortCode(p.petpoojaShortCode) === normalizedItemCode
+      );
+
+      if (matches.length === 1) {
         return {
-          productId: product.id,
+          productId: matches[0].id,
           matchMethod: "org_product_code",
           petpoojaItemId: item.petpoojaItemId,
           petpoojaItemCode: item.petpoojaItemCode,
@@ -201,7 +183,6 @@ export class PetpoojaResolver {
       }
     }
 
-    // Priority 3: Unmatched fallback
     return {
       productId: null,
       matchMethod: "unmatched",
@@ -279,79 +260,23 @@ export class PetpoojaResolver {
       orderType?: string;
     }
   ): ProductResolutionResult {
-    const itemId = item.petpoojaItemId?.trim();
-    const itemCode = item.petpoojaItemCode?.trim();
-    const itemName = item.itemName?.trim();
+    const normalizedItemCode = normalizeShortCode(item.petpoojaItemCode);
 
-    // Priority 1: Outlet-specific Petpooja item ID mapping
-    if (itemId && context.outletItemSettingsMap.has(itemId)) {
-      return {
-        productId: context.outletItemSettingsMap.get(itemId)!,
-        matchMethod: "outlet_setting_item_id",
-        petpoojaItemId: item.petpoojaItemId,
-        petpoojaItemCode: item.petpoojaItemCode,
-        itemName: item.itemName,
-      };
-    }
-
-    const allowedChannels =
-      item.orderType === "Dine In"
-        ? new Set(["NORMAL", "DAY_SPECIAL"])
-        : item.orderType === "Delivery"
-        ? new Set(["DELIVERY"])
-        : item.orderType === "Pick Up"
-        ? new Set(["TAKEAWAY"])
-        : null;
-
-    if (allowedChannels && context.channelProducts) {
-      // Priority 2: Outlet-org Petpooja short code + verified channel (unique match only)
-      if (itemCode) {
-        const codeMatches = context.channelProducts.filter(
-          (p) => allowedChannels.has(p.menuType) && p.petpoojaShortCode?.trim().toLowerCase() === itemCode.toLowerCase()
-        );
-        if (codeMatches.length === 1) {
-          return {
-            productId: codeMatches[0].id,
-            matchMethod: "org_product_code",
-            petpoojaItemId: item.petpoojaItemId,
-            petpoojaItemCode: item.petpoojaItemCode,
-            itemName: item.itemName,
-          };
-        }
-      }
-
-      // Priority 3: Exact Petpooja item name + verified channel (unique match only)
-      if (itemName) {
-        const nameMatches = context.channelProducts.filter(
-          (p) =>
-            allowedChannels.has(p.menuType) &&
-            (p.name.trim().toLowerCase() === itemName.toLowerCase() ||
-              p.petpoojaName?.trim().toLowerCase() === itemName.toLowerCase())
-        );
-        if (nameMatches.length === 1) {
-          return {
-            productId: nameMatches[0].id,
-            matchMethod: "org_product_code",
-            petpoojaItemId: item.petpoojaItemId,
-            petpoojaItemCode: item.petpoojaItemCode,
-            itemName: item.itemName,
-          };
-        }
+    if (normalizedItemCode && context.channelProducts) {
+      const matches = context.channelProducts.filter(
+        (p) => normalizeShortCode(p.petpoojaShortCode) === normalizedItemCode
+      );
+      if (matches.length === 1) {
+        return {
+          productId: matches[0].id,
+          matchMethod: "org_product_code",
+          petpoojaItemId: item.petpoojaItemId,
+          petpoojaItemCode: item.petpoojaItemCode,
+          itemName: item.itemName,
+        };
       }
     }
 
-    // Fallback: Legacy orgProductCodeMap when channelProducts is not provided
-    if (!context.channelProducts && itemCode && context.orgProductCodeMap.has(itemCode)) {
-      return {
-        productId: context.orgProductCodeMap.get(itemCode)!,
-        matchMethod: "org_product_code",
-        petpoojaItemId: item.petpoojaItemId,
-        petpoojaItemCode: item.petpoojaItemCode,
-        itemName: item.itemName,
-      };
-    }
-
-    // Unmatched fallback (ambiguous or unknown)
     return {
       productId: null,
       matchMethod: "unmatched",

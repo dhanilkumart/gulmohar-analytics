@@ -2,9 +2,15 @@ import { PageContainer } from "@/components/layout/page-container";
 import { AnalyticsKpiGrid } from "@/components/dashboard/analytics-kpi-grid";
 import { RevenueOrderTrendChart } from "@/components/dashboard/revenue-order-trend-chart";
 import { CategorySalesTable } from "@/components/dashboard/category-sales-table";
+import { ItemPerformanceSection } from "@/components/dashboard/item-performance-section";
+import { DailySalesPurchaseConsumptionSection } from "@/components/dashboard/daily-sales-purchase-consumption-section";
+import { WastageAnalyticsSection } from "@/components/dashboard/wastage-analytics-section";
 import { getDashboardSalesScope } from "@/lib/auth/dashboard-sales-scope";
 import { parseGlobalRangeParams, type RawSearchParams } from "@/lib/date-range-params";
 import { getAnalyticsKpiDashboardData, getTier2SalesAnalysisData } from "@/lib/analytics/analytics-kpis";
+import { getItemPerformance } from "@/lib/analytics/item-performance";
+import { getDailySalesPurchaseConsumption } from "@/lib/analytics/daily-sales-purchase-consumption";
+import { getWastageAnalytics } from "@/lib/analytics/wastage-register";
 
 export default async function AnalyticsPage({
   searchParams,
@@ -14,9 +20,12 @@ export default async function AnalyticsPage({
   const params = await searchParams;
   const { range } = parseGlobalRangeParams(params);
   const scope = await getDashboardSalesScope();
-  const [data, tier2] = await Promise.all([
+  const [data, tier2, tier3, dailyTable, wastageAnalytics] = await Promise.all([
     getAnalyticsKpiDashboardData(range, scope),
     getTier2SalesAnalysisData(range, scope),
+    getItemPerformance(range, scope),
+    getDailySalesPurchaseConsumption(range, scope),
+    getWastageAnalytics(range, scope),
   ]);
 
   return (
@@ -36,6 +45,27 @@ export default async function AnalyticsPage({
         </div>
         <CategorySalesTable rows={tier2.categories} />
       </div>
+
+      <ItemPerformanceSection data={tier3} />
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
+            Daily Sales, Purchase &amp; Consumption
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Daily sales, purchase and consumption summary alongside quantity-based wastage insights.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="min-w-0">
+            <DailySalesPurchaseConsumptionSection data={dailyTable} />
+          </div>
+          <div className="min-w-0">
+            <WastageAnalyticsSection data={wastageAnalytics} />
+          </div>
+        </div>
+      </section>
     </PageContainer>
   );
 }

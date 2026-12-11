@@ -192,22 +192,22 @@ export async function getAnalyticsKpiDashboardData(
       },
       orderBy: { orderDate: "asc" },
     }),
-    prisma.monthlyPurchaseEntry.aggregate({
-      where: {
-        outletId: scope.outletId,
-        month: { gte: monthStart, lte: monthEnd },
-      },
-      _sum: { amount: true },
-      _count: true,
-    }),
-    prisma.monthlyConsumptionEntry.aggregate({
-      where: {
-        outletId: scope.outletId,
-        month: { gte: monthStart, lte: monthEnd },
-      },
-      _sum: { amount: true },
-      _count: true,
-    }),
+    prisma.$queryRawUnsafe<Array<{ total: number | null; cnt: number }>>(
+      `SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
+       FROM daily_purchase_entries
+       WHERE outlet_id = $1::uuid AND transaction_date >= $2::date AND transaction_date <= $3::date`,
+      scope.outletId,
+      range.from,
+      range.to
+    ).then((r) => ({ _sum: { amount: r[0]?.cnt ? r[0].total : null }, _count: r[0]?.cnt ?? 0 })),
+    prisma.$queryRawUnsafe<Array<{ total: number | null; cnt: number }>>(
+      `SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
+       FROM daily_consumption_entries
+       WHERE outlet_id = $1::uuid AND transaction_date >= $2::date AND transaction_date <= $3::date`,
+      scope.outletId,
+      range.from,
+      range.to
+    ).then((r) => ({ _sum: { amount: r[0]?.cnt ? r[0].total : null }, _count: r[0]?.cnt ?? 0 })),
     getOperationalContributionForRange(range, scope),
   ]);
 

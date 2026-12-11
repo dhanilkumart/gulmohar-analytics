@@ -66,10 +66,12 @@ export async function getPreparationVsSoldVsWasted(
 
   for (const record of prepared) {
     const item = record.preparationItem;
+    if (!item) continue;
     row("prep:" + item.id, item.name + " (" + item.unit + ")", item.unit).preparedQuantity += Number(record.quantity);
   }
   for (const record of wasted) {
     const item = record.preparationItem;
+    if (!item) continue;
     row("prep:" + item.id, item.name + " (" + item.unit + ")", item.unit).wastedQuantity += Number(record.wastedQuantity);
   }
   for (const item of sold) {
@@ -167,7 +169,7 @@ export async function getPreparationTrend(
   scope?: SalesScope
 ): Promise<PreparationTrendPoint[]> {
   const [prepared, wasted, sold] = await getPreparationChartRecords(range, scope);
-  const units = new Set([...prepared, ...wasted].map((row) => row.preparationItem.unit));
+  const units = new Set([...prepared, ...wasted].map((row) => row.preparationItem?.unit ?? "").filter(Boolean));
   const hasMixedUnits = units.size > 1;
   const dateKey = (row: { date: Date }) => row.date.toISOString().slice(0, 10);
   const preparedSums = sumByPeriod(prepared, granularity, dateKey, (row) => Number(row.quantity));

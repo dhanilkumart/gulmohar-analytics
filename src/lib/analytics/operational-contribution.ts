@@ -24,9 +24,9 @@ export interface OperationalContributionInputs {
 export function getEstimatedOperationalContribution(
   inputs: OperationalContributionInputs
 ): number | null {
-  const { netSales, foodCost, wastageCost, breakageCost, operatingCosts, isWastageCostComplete = true, isBreakageCostComplete = true } = inputs;
-  if (netSales === null || foodCost === null || !isWastageCostComplete || !isBreakageCostComplete) {
+  const { netSales, foodCost } = inputs;
+  if (netSales === null || foodCost === null) {
     return null;
   }
-  return netSales - foodCost - wastageCost - breakageCost - operatingCosts;
+  return netSales - foodCost;
 }

@@ -5,6 +5,9 @@ import { ChevronRight } from "lucide-react";
 import { MetricCard } from "@/components/dashboard/ui-kit";
 import { KpiMiniChart } from "@/components/dashboard/kpi-mini-chart";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { inr, num } from "@/lib/format";
 import type { AnalyticsKpiDashboardData } from "@/lib/analytics/analytics-kpis";
@@ -49,6 +52,7 @@ const STATUS_BADGE_VARIANT: Record<CompletenessStatus, "default" | "secondary" |
 
 export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [missingDishesOpen, setMissingDishesOpen] = useState(false);
 
   const paxCoveragePct =
     data.netOrders > 0 ? Math.round((data.paxRecordedOrders / data.netOrders) * 100) : 0;
@@ -235,7 +239,7 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         { label: "Purchase Entries", value: num(data.purchaseEntryCount) },
       ],
       missingInputs:
-        data.totalPurchases === null ? ["No MonthlyPurchaseEntry records found for the selected months."] : [],
+        data.totalPurchases === null ? ["No DailyPurchaseEntry records found for the selected period."] : [],
     },
     {
       id: "total-consumption",
@@ -258,7 +262,7 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       ],
       missingInputs:
         data.totalConsumption === null
-          ? ["No MonthlyConsumptionEntry records found for the selected months."]
+          ? ["No DailyConsumptionEntry records found for the selected period."]
           : [],
     },
     {
@@ -266,26 +270,42 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       label: "Estimated Contribution",
       value: data.contribution.contribution !== null ? inr(data.contribution.contribution) : "—",
       gradient: "burnt-orange",
-      status: data.contribution.isComplete ? "Complete" : "Unavailable",
+      status: data.contribution.isComplete
+        ? "Complete"
+        : data.contribution.contribution !== null
+          ? "Partial"
+          : "Unavailable",
       statusNote: data.contribution.isComplete
         ? "All cost inputs complete"
-        : `Missing: ${data.contribution.incompleteComponents.join(", ")}`,
-      description: "Estimated operational contribution after deducting food cost and operating expenses from Net Sales.",
-      howCalculated: "Estimated Contribution = Net Sales¹ − Food Cost² − Operating Expenses³",
+        : data.contribution.missingCostDishDetails.length > 0
+          ? `${data.contribution.missingCostDishDetails.length} dishes missing cost`
+          : `Missing: ${data.contribution.incompleteComponents.join(", ")}`,
+      description: "Estimated Contribution is Net Sales minus total dish material cost (for Successful, Complimentary, and Cancelled orders). This is not net profit.",
+      howCalculated: "Estimated Contribution = Net Sales¹ − Total Material Cost²",
       references: [
-        "¹ GST-exclusive sales in the Sales Analytics page.",
-        "² Effective-dated material costs in the Profitability page.",
-        "³ Operating expenses in the Operating Expenses page.",
+        "¹ GST-exclusive sales from Successful orders in the Sales Analytics page.",
+        "² Effective-dated dish material costs from the Menu Cost page.",
       ],
       breakdown: [
-        { label: "Net Sales (GST-exclusive)", value: inr(data.contribution.netSales) },
-        { label: "Food Cost (Effective-dated)", value: inr(data.contribution.foodCost) },
-        { label: "Operating Expenses", value: inr(data.contribution.operatingCosts) },
+        { label: "Net Sales (GST-exclusive, Successful orders)", value: inr(data.contribution.netSales) },
+        { label: "Material Cost – Successful orders", value: inr(data.contribution.successMaterialCost) },
+        { label: "Material Cost – Complimentary orders", value: inr(data.contribution.complimentaryMaterialCost) },
+        { label: "Material Cost – Cancelled orders", value: inr(data.contribution.cancelledMaterialCost) },
+        { label: "Total Material Cost", value: inr(data.contribution.foodCost) },
+        { label: "Parcel Charge (Included in Sales)", value: inr(data.contribution.parcelChargeAmount) },
         { label: "Estimated Contribution", value: inr(data.contribution.contribution) },
       ],
-      missingInputs: data.contribution.incompleteComponents.map(
-        (c) => `${c} data is incomplete or unavailable for this period.`
-      ),
+      missingInputs: data.contribution.incompleteComponents.flatMap((c) => {
+        if (c === "Food Cost" && data.contribution.missingCostDishes.length > 0) {
+          const preview = data.contribution.missingCostDishes.slice(0, 10).join(", ");
+          const extra =
+            data.contribution.missingCostDishes.length > 10
+              ? ` (+${data.contribution.missingCostDishes.length - 10} more)`
+              : "";
+          return [`Missing dish material costs (${data.contribution.missingCostDishes.length}): ${preview}${extra}`];
+        }
+        return [`${c} data is incomplete or unavailable for this period.`];
+      }),
     },
     {
       id: "cancelled-invoice-value",
@@ -412,6 +432,22 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
                       </ul>
                     </div>
                   )}
+                  {selectedKpi.id === "estimated-contribution" && data.contribution.missingCostDishDetails.length > 0 && (
+                    <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
+                      <span className="font-medium text-foreground">
+                        Missing dish material costs ({data.contribution.missingCostDishDetails.length})
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="cursor-pointer"
+                        onClick={() => setMissingDishesOpen(true)}
+                      >
+                        View missing dishes
+                      </Button>
+                    </div>
+                  )}
                   {selectedKpi.id === "total-sales" && (
                     <>
                       <div className="space-y-1.5 border-t border-border/60 pt-2">
@@ -447,6 +483,45 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
           ) : null}
         </SheetContent>
       </Sheet>
+
+      <Dialog open={missingDishesOpen} onOpenChange={setMissingDishesOpen}>
+        <DialogContent className="w-[92vw] max-w-4xl sm:max-w-4xl max-h-[82vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>
+              Missing Dish Material Costs ({data.contribution.missingCostDishDetails.length})
+            </DialogTitle>
+            <DialogDescription>
+              Dishes sold in this period without an effective-dated material cost in the menu master.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-y-auto flex-1">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-16">S.No</TableHead>
+                  <TableHead>Dish Name</TableHead>
+                  <TableHead>Dish ID / Shortcode</TableHead>
+                  <TableHead>Dish Cost</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.contribution.missingCostDishDetails.map((dish, idx) => (
+                  <TableRow key={`${dish.dishName}-${dish.productCode ?? ""}-${idx}`}>
+                    <TableCell className="tabular-nums">{idx + 1}</TableCell>
+                    <TableCell className="font-medium">{dish.dishName}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {dish.shortCode ?? dish.productCode ?? "—"}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="destructive">Missing</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

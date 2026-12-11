@@ -40,20 +40,29 @@ export async function getMonthlyPlOverview(outletId: string, monthKey: string) {
       _sum: { coreTotal: true, taxTotal: true, discountTotal: true, totalAmount: true },
       _count: { id: true },
     }),
-    prisma.monthlyConsumptionEntry.findMany({
-      where: { outletId, month: start },
-      include: { category: { select: { name: true } } },
-      orderBy: { category: { name: "asc" } },
-    }),
+    prisma.$queryRawUnsafe<Array<{ categoryName: string; amount: number }>>(
+      `SELECT c.name AS "categoryName", COALESCE(SUM(d.amount), 0)::float AS amount
+       FROM daily_consumption_entries d
+       JOIN purchase_consumption_categories c ON c.id = d.category_id
+       WHERE d.outlet_id = $1::uuid AND d.transaction_date >= $2::date AND d.transaction_date < $3::date
+       GROUP BY c.name
+       ORDER BY c.name ASC`,
+      outletId,
+      start.toISOString().slice(0, 10),
+      endExclusive.toISOString().slice(0, 10)
+    ).then((rows) => rows.map((r) => ({ amount: r.amount, category: { name: r.categoryName } }))),
     prisma.operatingExpenseEntry.findMany({
       where: { outletId, expenseDate: { gte: start, lt: endExclusive } },
       include: { category: { select: { id: true, name: true } } },
     }),
-    prisma.monthlyPurchaseEntry.aggregate({
-      where: { outletId, month: start },
-      _sum: { amount: true },
-      _count: { id: true },
-    }),
+    prisma.$queryRawUnsafe<Array<{ total: number | null; cnt: number }>>(
+      `SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
+       FROM daily_purchase_entries
+       WHERE outlet_id = $1::uuid AND transaction_date >= $2::date AND transaction_date < $3::date`,
+      outletId,
+      start.toISOString().slice(0, 10),
+      endExclusive.toISOString().slice(0, 10)
+    ).then((r) => ({ _sum: { amount: r[0]?.cnt ? r[0].total : null }, _count: { id: r[0]?.cnt ?? 0 } })),
     prisma.breakageRecord.aggregate({
       where: { outletId, date: { gte: start, lt: endExclusive } },
       _sum: { totalCost: true },

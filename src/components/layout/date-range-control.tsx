@@ -22,6 +22,11 @@ import {
 } from "@/lib/analytics/date-range";
 import { presetLabel, type ResolvedGlobalRange } from "@/lib/date-range-params";
 import { useGlobalRange } from "./use-global-range";
+import { MonthFilterDropdown } from "./month-filter-dropdown";
+
+type DashboardFilterMode = "filterByMonth" | "filterByAll";
+
+const DASHBOARD_FILTER_MODE: DashboardFilterMode = "filterByMonth";
 
 /**
  * Visual presets list for the left sidebar inside the modal.
@@ -57,6 +62,14 @@ function formatRangeLabel(resolved: ResolvedGlobalRange): string {
 }
 
 export function DateRangeControl() {
+  if (DASHBOARD_FILTER_MODE === "filterByMonth") {
+    return <MonthFilterDropdown />;
+  }
+
+  return <FullDateRangeControl />;
+}
+
+function FullDateRangeControl() {
   const { resolved, setSelection } = useGlobalRange();
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();

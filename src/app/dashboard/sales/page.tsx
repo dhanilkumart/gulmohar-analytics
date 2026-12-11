@@ -11,6 +11,8 @@ import { TopSellingItemsChart } from "@/components/dashboard/top-selling-items-c
 import { OrderHealthSection } from "@/components/dashboard/order-health-section";
 import { CategoryPerformanceChart, type CategoryPerformancePoint } from "@/components/dashboard/category-performance-chart";
 import { ProductPerformanceTable, type ProductSalesRow } from "@/components/dashboard/product-performance-table";
+import { UnmappedMenuItemsSection } from "@/components/dashboard/unmapped-menu-items-section";
+import { getUnmappedSalesItems } from "@/lib/analytics/unmapped-sales";
 import { inr, num } from "@/lib/format";
 import { parseGlobalRangeParams, type RawSearchParams } from "@/lib/date-range-params";
 import { getCategoriesFromDatabase } from "@/lib/data/categories";
@@ -37,7 +39,7 @@ import {
  * — see the data-contract mapping in the integration report.
  */
 async function getSalesPageData(range: DateRange, scope: SalesScope) {
-  const [salesSummary, orderHealth, salesTrend, ordersTrend, hourlySales, byOrderType, byPaymentMethod, productProfitability, categories, itemRankings, kpiTrends] =
+  const [salesSummary, orderHealth, salesTrend, ordersTrend, hourlySales, byOrderType, byPaymentMethod, productProfitability, categories, itemRankings, kpiTrends, unmappedItems] =
     await Promise.all([
       getSalesSummary(range, scope),
       getOrderHealth(range, scope),
@@ -50,9 +52,10 @@ async function getSalesPageData(range: DateRange, scope: SalesScope) {
       getCategoriesFromDatabase(scope),
       getItemSalesRanking(range, scope),
       getDailySalesKpiTrends(range, scope),
+      getUnmappedSalesItems(range, scope),
     ]);
 
-  return { salesSummary, orderHealth, salesTrend, ordersTrend, hourlySales, byOrderType, byPaymentMethod, productProfitability, categories, itemRankings, kpiTrends };
+  return { salesSummary, orderHealth, salesTrend, ordersTrend, hourlySales, byOrderType, byPaymentMethod, productProfitability, categories, itemRankings, kpiTrends, unmappedItems };
 }
 
 function buildSalesKpiComparisons(
@@ -309,6 +312,9 @@ export default async function SalesPage({
 
       {/* Product performance table */}
       <ProductPerformanceTable rows={productRows} />
+
+      {/* Unmapped Menu Items */}
+      <UnmappedMenuItemsSection items={current.unmappedItems} />
     </PageContainer>
   );
 }

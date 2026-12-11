@@ -11,10 +11,13 @@ import { RecordDetailDialog } from "@/components/dashboard/record-detail-dialog"
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
 import { WastageFormDialog, type PreparationItemOption, type DepartmentOption, type ReasonOption } from "@/components/dashboard/wastage-form-dialog";
 import { inr, num } from "@/lib/format";
+import { formatDisplayDate } from "@/lib/utils/date";
+import { aggregateWastageAnalytics, toDisplayWastageQuantity } from "@/lib/analytics/wastage-register";
 
 export interface WastageRecordItem {
   id: string;
   date: string;
+  session?: string | null;
   itemId: string;
   itemName: string;
   itemCode: string;
@@ -50,6 +53,8 @@ export function WastageRecordsSection({
   const [editing, setEditing] = useState<WastageRecordItem | null>(null);
   const [viewing, setViewing] = useState<WastageRecordItem | null>(null);
   const [deleting, setDeleting] = useState<WastageRecordItem | null>(null);
+  const [viewMode, setViewMode] = useState<"daily" | "consolidated">("daily");
+  const [sessionFilter, setSessionFilter] = useState<string>("all");
 
   const fetchRecords = useCallback(async () => {
     try {
@@ -102,57 +107,45 @@ export function WastageRecordsSection({
 
   const columns: Column<WastageRecordItem>[] = [
     {
+      key: "sno",
+      header: "S.No",
+      cell: (r) => <span className="text-muted-foreground">{records.indexOf(r) + 1}</span>,
+    },
+    {
       key: "date",
       header: "Date",
-      cell: (r) => <span className="font-medium text-foreground">{r.date}</span>,
+      cell: (r) => <span className="font-medium text-foreground">{formatDisplayDate(r.date)}</span>,
       sortValue: (r) => r.date,
     },
     {
+      key: "session",
+      header: "Session",
+      cell: (r) => <StatusBadge tone="neutral">{r.session || "—"}</StatusBadge>,
+      sortValue: (r) => r.session || "",
+    },
+    {
       key: "item",
-      header: "Preparation Item",
-      cell: (r) => (
-        <div>
-          <span className="font-medium text-foreground">{r.itemName}</span>
-          <span className="ml-1.5 text-xs text-muted-foreground">({r.itemCode})</span>
-        </div>
-      ),
+      header: "Item",
+      cell: (r) => <span className="font-medium text-foreground">{r.itemName}</span>,
       sortValue: (r) => r.itemName,
     },
     {
       key: "quantity",
-      header: "Wasted Qty",
-      cell: (r) => (
-        <span className="font-semibold text-foreground">
-          {num(r.wastedQuantity)} <span className="text-xs text-muted-foreground">{r.unit}</span>
-        </span>
-      ),
+      header: "Quantity",
+      cell: (r) => {
+        const converted = toDisplayWastageQuantity(r.wastedQuantity, r.unit);
+        return <span className="font-semibold text-foreground">{num(converted.quantity)}</span>;
+      },
       sortValue: (r) => r.wastedQuantity,
     },
     {
-      key: "reason",
-      header: "Reason",
-      cell: (r) => <StatusBadge tone={r.reason === "Over-preparation" ? "warning" : "neutral"}>{r.reason}</StatusBadge>,
-      sortValue: (r) => r.reason,
-    },
-    {
-      key: "cost",
-      header: "Estimated Cost",
-      cell: (r) => (
-        <span className="text-foreground">
-          {r.estimatedCost !== null ? inr(r.estimatedCost) : <span className="text-muted-foreground text-xs">—</span>}
-        </span>
-      ),
-      sortValue: (r) => r.estimatedCost ?? -1,
-    },
-    {
-      key: "section",
-      header: "Section",
-      cell: (r) => <span className="text-muted-foreground">{r.departmentName || "Kitchen"}</span>,
-    },
-    {
-      key: "recordedBy",
-      header: "Recorded By",
-      cell: (r) => <span className="text-muted-foreground">{r.recordedBy}</span>,
+      key: "unit",
+      header: "Unit",
+      cell: (r) => {
+        const converted = toDisplayWastageQuantity(r.wastedQuantity, r.unit);
+        return <span className="text-muted-foreground">{converted.unit}</span>;
+      },
+      sortValue: (r) => r.unit,
     },
     {
       key: "actions",
@@ -174,30 +167,106 @@ export function WastageRecordsSection({
   return (
     <div className="space-y-4 pt-4">
       <SectionHeader
-        title="Wastage Records"
-        description="Recorded kitchen waste batches validated against available prepared stock."
+        title="Wastage Register"
+        description="Daily register grouped by date & session, or consolidated item-wise totals."
         action={
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" /> Record Wastage
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-md border border-border bg-card p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode("daily")}
+                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                  viewMode === "daily" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Daily Register
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("consolidated")}
+                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                  viewMode === "consolidated" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Consolidated Report
+              </button>
+            </div>
+            <select
+              value={sessionFilter}
+              onChange={(e) => setSessionFilter(e.target.value)}
+              className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"
+              aria-label="Filter by session"
+            >
+              <option value="all">All Sessions</option>
+              <option value="Breakfast">Breakfast</option>
+              <option value="Lunch">Lunch</option>
+              <option value="Dinner">Dinner</option>
+            </select>
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" /> Record Wastage
+            </Button>
+          </div>
         }
       />
 
-      <DataTable
-        rows={records}
-        columns={columns}
-        searchKeys={(r: WastageRecordItem) =>
-          `${r.itemName} ${r.itemCode} ${r.reason} ${r.date} ${r.departmentName || ""}`
-        }
-        loading={loading}
-        emptyMessage="No wastage records logged for this outlet and period."
-      />
+      {viewMode === "daily" ? (
+        <DataTable
+          rows={records.filter((r) => sessionFilter === "all" || r.session === sessionFilter)}
+          columns={columns}
+          searchKeys={(r: WastageRecordItem) =>
+            `${r.itemName} ${r.itemCode} ${r.session || ""} ${r.date}`
+          }
+          loading={loading}
+          emptyMessage="No wastage records logged for this outlet and period."
+        />
+      ) : (
+        <DataTable
+          rows={aggregateWastageAnalytics(
+            records
+              .filter((r) => sessionFilter === "all" || r.session === sessionFilter)
+              .map((r) => ({
+                itemId: r.itemId,
+                itemName: r.itemName,
+                rawUnit: r.unit,
+                wastedQuantity: r.wastedQuantity,
+              }))
+          ).consolidated}
+          columns={[
+            {
+              key: "sno",
+              header: "S.No",
+              cell: (row) => <span className="text-muted-foreground">{row.itemName ? "•" : ""}</span>,
+            },
+            {
+              key: "itemName",
+              header: "Item",
+              cell: (row) => <span className="font-medium text-foreground">{row.itemName}</span>,
+              sortValue: (row) => row.itemName,
+            },
+            {
+              key: "totalQuantity",
+              header: "Total Quantity",
+              cell: (row) => <span className="font-semibold text-foreground">{num(row.totalQuantity)}</span>,
+              sortValue: (row) => row.totalQuantity,
+            },
+            {
+              key: "unit",
+              header: "Unit",
+              cell: (row) => <span className="text-muted-foreground">{row.unit}</span>,
+              sortValue: (row) => row.unit,
+            },
+          ]}
+          searchKeys={(row) => `${row.itemName} ${row.unit}`}
+          loading={loading}
+          emptyMessage="No consolidated wastage records for this period."
+        />
+      )}
 
       <WastageFormDialog
         open={formOpen}

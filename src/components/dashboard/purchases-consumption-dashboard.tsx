@@ -60,7 +60,7 @@ export function PurchasesConsumptionDashboard() {
     kind: "purchase" | "consumption";
     editing: MonthlyEntryRow | null;
   }>({ open: false, kind: "purchase", editing: null });
-  const [entryForm, setEntryForm] = useState({ categoryId: "", month: "", amount: "", notes: "" });
+  const [entryForm, setEntryForm] = useState({ categoryId: "", transactionDate: "", amount: "", notes: "" });
 
   const [catDialog, setCatDialog] = useState<{ open: boolean; editing: CategoryRow | null }>({ open: false, editing: null });
   const [catName, setCatName] = useState("");
@@ -99,6 +99,24 @@ export function PurchasesConsumptionDashboard() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Unable to save changes.");
       return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteEntry(kind: "purchase" | "consumption", id: string) {
+    setSaving(true);
+    try {
+      const res = await fetch(
+        `/api/dashboard/purchases-consumption?type=${kind}&id=${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Failed to delete entry.");
+      toast.success("Entry deleted.");
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to delete entry.");
     } finally {
       setSaving(false);
     }
@@ -185,12 +203,12 @@ export function PurchasesConsumptionDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-4">
               <div>
-                <CardTitle>Monthly Purchases ({data.month})</CardTitle>
-                <CardDescription>One entry per category per month.</CardDescription>
+                <CardTitle>Purchases ({data.month})</CardTitle>
+                <CardDescription>Individual daily purchase entries.</CardDescription>
               </div>
               <Button
                 onClick={() => {
-                  setEntryForm({ categoryId: activeCategories[0]?.id ?? "", month, amount: "", notes: "" });
+                  setEntryForm({ categoryId: activeCategories[0]?.id ?? "", transactionDate: new Date().toISOString().slice(0, 10), amount: "", notes: "" });
                   setEntryDialog({ open: true, kind: "purchase", editing: null });
                 }}
               >
@@ -201,6 +219,7 @@ export function PurchasesConsumptionDashboard() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead>Date</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Notes</TableHead>
@@ -211,26 +230,35 @@ export function PurchasesConsumptionDashboard() {
                 <TableBody>
                   {filteredPurchases.map((p) => (
                     <TableRow key={p.id}>
+                      <TableCell>{p.month.slice(0, 10)}</TableCell>
                       <TableCell className="font-medium">{p.categoryName}</TableCell>
                       <TableCell>₹{p.amount.toFixed(2)}</TableCell>
                       <TableCell>{p.notes ?? "—"}</TableCell>
                       <TableCell>{p.updatedBy}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right space-x-2">
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => {
-                            setEntryForm({ categoryId: p.categoryId, month: p.month, amount: String(p.amount), notes: p.notes ?? "" });
+                            setEntryForm({ categoryId: p.categoryId, transactionDate: p.month.slice(0, 10), amount: String(p.amount), notes: p.notes ?? "" });
                             setEntryDialog({ open: true, kind: "purchase", editing: p });
                           }}
                         >
                           Edit
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={saving}
+                          onClick={() => void deleteEntry("purchase", p.id)}
+                        >
+                          Delete
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
                   {filteredPurchases.length === 0 && (
-                    <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-6">No purchase entries for {data.month}.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-6">No purchase entries for {data.month}.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -247,7 +275,7 @@ export function PurchasesConsumptionDashboard() {
               </div>
               <Button
                 onClick={() => {
-                  setEntryForm({ categoryId: activeCategories[0]?.id ?? "", month, amount: "", notes: "" });
+                  setEntryForm({ categoryId: activeCategories[0]?.id ?? "", transactionDate: new Date().toISOString().slice(0, 10), amount: "", notes: "" });
                   setEntryDialog({ open: true, kind: "consumption", editing: null });
                 }}
               >
@@ -258,6 +286,7 @@ export function PurchasesConsumptionDashboard() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead>Date</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Notes</TableHead>
@@ -268,26 +297,35 @@ export function PurchasesConsumptionDashboard() {
                 <TableBody>
                   {filteredConsumptions.map((c) => (
                     <TableRow key={c.id}>
+                      <TableCell>{c.month.slice(0, 10)}</TableCell>
                       <TableCell className="font-medium">{c.categoryName}</TableCell>
                       <TableCell>₹{c.amount.toFixed(2)}</TableCell>
                       <TableCell>{c.notes ?? "—"}</TableCell>
                       <TableCell>{c.updatedBy}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right space-x-2">
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => {
-                            setEntryForm({ categoryId: c.categoryId, month: c.month, amount: String(c.amount), notes: c.notes ?? "" });
+                            setEntryForm({ categoryId: c.categoryId, transactionDate: c.month.slice(0, 10), amount: String(c.amount), notes: c.notes ?? "" });
                             setEntryDialog({ open: true, kind: "consumption", editing: c });
                           }}
                         >
                           Edit
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={saving}
+                          onClick={() => void deleteEntry("consumption", c.id)}
+                        >
+                          Delete
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
                   {filteredConsumptions.length === 0 && (
-                    <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-6">No consumption entries for {data.month}.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-6">No consumption entries for {data.month}.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -374,7 +412,7 @@ export function PurchasesConsumptionDashboard() {
         open={entryDialog.open}
         onOpenChange={(open) => setEntryDialog((s) => ({ ...s, open }))}
         title={`${entryDialog.editing ? "Edit" : "Add"} ${entryDialog.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description="Monthly category-wise amount."
+        description="Daily category-wise transaction entry."
         saving={saving}
         onCancel={() => setEntryDialog((s) => ({ ...s, open: false }))}
         onSubmit={async () => {
@@ -396,8 +434,8 @@ export function PurchasesConsumptionDashboard() {
                 <SelectContent>{activeCategories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
               </Select>
             </FormField>
-            <FormField label="Month" required>
-              <Input type="month" value={entryForm.month} onChange={(e) => setEntryForm({ ...entryForm, month: e.target.value })} />
+            <FormField label="Transaction Date" required>
+              <Input type="date" value={entryForm.transactionDate} onChange={(e) => setEntryForm({ ...entryForm, transactionDate: e.target.value })} />
             </FormField>
           </>
         )}

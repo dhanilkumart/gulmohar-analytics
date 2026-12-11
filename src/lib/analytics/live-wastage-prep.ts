@@ -104,6 +104,7 @@ export async function getLiveWastagePreparationMetrics(
 
   for (const log of prepLogs) {
     const item = log.preparationItem;
+    if (!item) continue;
     const existing = itemMap.get(item.id) ?? {
       itemId: item.id,
       itemCode: item.code,
@@ -119,6 +120,7 @@ export async function getLiveWastagePreparationMetrics(
 
   for (const waste of wasteRecords) {
     const item = waste.preparationItem;
+    if (!item) continue;
     const existing = itemMap.get(item.id) ?? {
       itemId: item.id,
       itemCode: item.code,

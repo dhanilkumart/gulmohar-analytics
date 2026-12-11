@@ -37,24 +37,64 @@ export async function getPurchasesConsumptionOverview(
         where: { organizationId },
         orderBy: { name: "asc" },
       }),
-      prisma.monthlyPurchaseEntry.findMany({
-        where: { outletId, month: start },
-        include: {
-          category: { select: { id: true, name: true, isActive: true } },
-          recordedBy: { select: { displayName: true, username: true } },
-          updatedBy: { select: { displayName: true, username: true } },
-        },
-        orderBy: { category: { name: "asc" } },
-      }),
-      prisma.monthlyConsumptionEntry.findMany({
-        where: { outletId, month: start },
-        include: {
-          category: { select: { id: true, name: true, isActive: true } },
-          recordedBy: { select: { displayName: true, username: true } },
-          updatedBy: { select: { displayName: true, username: true } },
-        },
-        orderBy: { category: { name: "asc" } },
-      }),
+      prisma.$queryRawUnsafe<
+        Array<{ id: string; categoryId: string; month: Date; updatedAt: Date; amount: number; notes: string | null; categoryName: string; isActive: boolean; recordedByName: string | null; updatedByName: string | null }>
+      >(
+        `SELECT d.id::text, d.category_id::text AS "categoryId", d.transaction_date AS month, d.updated_at AS "updatedAt", d.amount::float AS amount, d.notes,
+                c.name AS "categoryName", c.is_active AS "isActive",
+                COALESCE(u1.display_name, u1.username) AS "recordedByName",
+                COALESCE(u2.display_name, u2.username) AS "updatedByName"
+         FROM daily_purchase_entries d
+         JOIN purchase_consumption_categories c ON c.id = d.category_id
+         LEFT JOIN user_accounts u1 ON u1.id = d.recorded_by_id
+         LEFT JOIN user_accounts u2 ON u2.id = d.updated_by_id
+         WHERE d.outlet_id = $1::uuid AND d.transaction_date >= $2::date AND d.transaction_date < $3::date
+         ORDER BY d.transaction_date DESC, d.created_at DESC`,
+        outletId,
+        start.toISOString().slice(0, 10),
+        endExclusive.toISOString().slice(0, 10)
+      ).then((rows) =>
+        rows.map((r) => ({
+          id: r.id,
+          categoryId: r.categoryId,
+          month: r.month,
+          updatedAt: r.updatedAt,
+          amount: r.amount,
+          notes: r.notes,
+          category: { id: r.categoryId, name: r.categoryName, isActive: r.isActive },
+          recordedBy: r.recordedByName ? { displayName: r.recordedByName, username: r.recordedByName } : null,
+          updatedBy: r.updatedByName ? { displayName: r.updatedByName, username: r.updatedByName } : null,
+        }))
+      ),
+      prisma.$queryRawUnsafe<
+        Array<{ id: string; categoryId: string; month: Date; updatedAt: Date; amount: number; notes: string | null; categoryName: string; isActive: boolean; recordedByName: string | null; updatedByName: string | null }>
+      >(
+        `SELECT d.id::text, d.category_id::text AS "categoryId", d.transaction_date AS month, d.updated_at AS "updatedAt", d.amount::float AS amount, d.notes,
+                c.name AS "categoryName", c.is_active AS "isActive",
+                COALESCE(u1.display_name, u1.username) AS "recordedByName",
+                COALESCE(u2.display_name, u2.username) AS "updatedByName"
+         FROM daily_consumption_entries d
+         JOIN purchase_consumption_categories c ON c.id = d.category_id
+         LEFT JOIN user_accounts u1 ON u1.id = d.recorded_by_id
+         LEFT JOIN user_accounts u2 ON u2.id = d.updated_by_id
+         WHERE d.outlet_id = $1::uuid AND d.transaction_date >= $2::date AND d.transaction_date < $3::date
+         ORDER BY d.transaction_date DESC, d.created_at DESC`,
+        outletId,
+        start.toISOString().slice(0, 10),
+        endExclusive.toISOString().slice(0, 10)
+      ).then((rows) =>
+        rows.map((r) => ({
+          id: r.id,
+          categoryId: r.categoryId,
+          month: r.month,
+          updatedAt: r.updatedAt,
+          amount: r.amount,
+          notes: r.notes,
+          category: { id: r.categoryId, name: r.categoryName, isActive: r.isActive },
+          recordedBy: r.recordedByName ? { displayName: r.recordedByName, username: r.recordedByName } : null,
+          updatedBy: r.updatedByName ? { displayName: r.updatedByName, username: r.updatedByName } : null,
+        }))
+      ),
       prisma.salesOrder.aggregate({
         where: {
           outletId,
@@ -64,16 +104,18 @@ export async function getPurchasesConsumptionOverview(
         _sum: { coreTotal: true },
         _count: { id: true },
       }),
-      prisma.monthlyPurchaseEntry.findMany({
-        where: { outletId },
-        select: { month: true, amount: true },
-        orderBy: { month: "asc" },
-      }),
-      prisma.monthlyConsumptionEntry.findMany({
-        where: { outletId },
-        select: { month: true, amount: true },
-        orderBy: { month: "asc" },
-      }),
+      prisma.$queryRawUnsafe<Array<{ month: Date; amount: number }>>(
+        `SELECT DATE_TRUNC('month', transaction_date)::date AS month, COALESCE(SUM(amount), 0)::float AS amount
+         FROM daily_purchase_entries WHERE outlet_id = $1::uuid
+         GROUP BY 1 ORDER BY 1 ASC`,
+        outletId
+      ),
+      prisma.$queryRawUnsafe<Array<{ month: Date; amount: number }>>(
+        `SELECT DATE_TRUNC('month', transaction_date)::date AS month, COALESCE(SUM(amount), 0)::float AS amount
+         FROM daily_consumption_entries WHERE outlet_id = $1::uuid
+         GROUP BY 1 ORDER BY 1 ASC`,
+        outletId
+      ),
     ]);
 
   const totalPurchases = monthPurchases.reduce((sum, p) => sum + Number(p.amount), 0);

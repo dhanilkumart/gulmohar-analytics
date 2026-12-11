@@ -5,6 +5,7 @@ import type { DateRange } from "./date-range";
 import { getSalesInRange, getNetSales } from "./sales";
 import { getProductProfitability, getUnmappedSalesSummary } from "./profitability";
 import { getOperatingCostsInRange, getTotalOperatingCosts } from "./operating-costs";
+import { getMaterialCostBreakdown, type MissingCostDishDetail } from "./material-cost-breakdown";
 import {
   getEstimatedOperationalContribution,
   type OperationalContributionInputs,
@@ -15,6 +16,12 @@ export interface OperationalContributionForRange extends OperationalContribution
   contribution: number | null;
   isComplete: boolean;
   incompleteComponents: string[];
+  successMaterialCost: number | null;
+  complimentaryMaterialCost: number | null;
+  cancelledMaterialCost: number | null;
+  parcelChargeAmount: number;
+  missingCostDishes: string[];
+  missingCostDishDetails: MissingCostDishDetail[];
 }
 
 /**
@@ -27,28 +34,31 @@ export async function getOperationalContributionForRange(
   range: DateRange,
   scope?: SalesScope
 ): Promise<OperationalContributionForRange> {
-  const [salesInRange, productProfitability, unmappedSummary, operatingCostsInRange] =
-    await Promise.all([
-      getSalesInRange(range, scope),
-      getProductProfitability(range, scope),
-      scope ? getUnmappedSalesSummary(range, scope) : Promise.resolve({ unmappedItemCount: 0, unmappedQuantity: 0, unmappedRevenue: 0 }),
-      getOperatingCostsInRange(range, scope?.outletId),
-    ]);
+  const [salesInRange, breakdown] = await Promise.all([
+    getSalesInRange(range, scope),
+    scope
+      ? getMaterialCostBreakdown(range, scope)
+      : Promise.resolve({
+          successMaterialCost: null,
+          complimentaryMaterialCost: null,
+          cancelledMaterialCost: null,
+          totalMaterialCost: null,
+          parcelChargeAmount: 0,
+          missingCostDishes: [],
+          missingCostDishDetails: [],
+          isComplete: false,
+        }),
+  ]);
 
   const netSales = getNetSales(salesInRange);
-  const hasIncompleteCosting =
-    unmappedSummary.unmappedItemCount > 0 || productProfitability.some((p) => !p.isCostKnown);
-  const foodCost = hasIncompleteCosting
-    ? null
-    : productProfitability.reduce((sum, p) => sum + (p.foodCost ?? 0), 0);
-  // Wastage and breakage are quantity-only modules in this phase; do not deduct monetary values or fall back to mock data.
+  const foodCost = breakdown.totalMaterialCost;
   const wastageCost = 0;
   const breakageCost = 0;
-  const operatingCosts = getTotalOperatingCosts(operatingCostsInRange);
+  const operatingCosts = 0;
 
   const incompleteComponents: string[] = [];
   if (netSales === null) incompleteComponents.push("Sales");
-  if (foodCost === null) incompleteComponents.push("Food Cost");
+  if (!breakdown.isComplete) incompleteComponents.push("Food Cost");
 
   const isComplete = incompleteComponents.length === 0;
 
@@ -58,8 +68,6 @@ export async function getOperationalContributionForRange(
     wastageCost,
     breakageCost,
     operatingCosts,
-    isWastageCostComplete: true,
-    isBreakageCostComplete: true,
   });
 
   return {
@@ -74,5 +82,11 @@ export async function getOperationalContributionForRange(
     contribution,
     isComplete,
     incompleteComponents,
+    successMaterialCost: breakdown.successMaterialCost,
+    complimentaryMaterialCost: breakdown.complimentaryMaterialCost,
+    cancelledMaterialCost: breakdown.cancelledMaterialCost,
+    parcelChargeAmount: breakdown.parcelChargeAmount,
+    missingCostDishes: breakdown.missingCostDishes,
+    missingCostDishDetails: breakdown.missingCostDishDetails,
   };
 }

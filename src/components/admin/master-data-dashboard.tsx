@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, UtensilsCrossed, Wheat, BookOpen, ChefHat, Wine, Tag } from "lucide-react";
+import { Building2, UtensilsCrossed, Wheat, BookOpen, ChefHat, Wine, Tag, Trash2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DepartmentsSection } from "./departments-section";
 import { ProductsSection } from "./products-section";
@@ -10,6 +10,7 @@ import { RecipesSection } from "./recipes-section";
 import { PreparationItemsSection } from "./preparation-items-section";
 import { BreakageItemsSection } from "./breakage-items-section";
 import { ReasonsSection } from "./reasons-section";
+import { WastageMasterDataTab } from "./wastage-master-data-tab";
 
 export function MasterDataDashboard() {
   const [activeTab, setActiveTab] = useState<string>("departments");
@@ -71,6 +72,13 @@ export function MasterDataDashboard() {
               <Tag className="h-4 w-4" />
               <span>Reasons</span>
             </TabsTrigger>
+            <TabsTrigger
+              value="wastageItems"
+              className="flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors hover:text-foreground data-active:text-primary after:bottom-0 after:h-0.5 after:bg-primary"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Wastage Master Data</span>
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -100,6 +108,10 @@ export function MasterDataDashboard() {
 
         <TabsContent value="reasons" className="space-y-4">
           <ReasonsSection />
+        </TabsContent>
+
+        <TabsContent value="wastageItems" className="space-y-4">
+          <WastageMasterDataTab />
         </TabsContent>
       </Tabs>
     </div>

@@ -23,7 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="bg-background flex min-h-svh w-full">
+    <div className="flex min-h-svh w-full">
       <aside
         className={cn(
           "border-sidebar-border bg-sidebar sticky top-0 hidden h-svh shrink-0 border-r transition-[width] duration-200 lg:block",

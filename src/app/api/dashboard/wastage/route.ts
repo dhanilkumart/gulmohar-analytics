@@ -58,24 +58,47 @@ export async function GET(request: Request) {
       orderBy: { date: "desc" },
     });
 
-    const mapped = records.map((r) => ({
-      id: r.id,
-      date: r.date.toISOString().split("T")[0],
-      itemId: r.preparationItemId,
-      itemName: r.preparationItem.name,
-      itemCode: r.preparationItem.code,
-      unit: r.preparationItem.unit,
-      wastedQuantity: Number(r.wastedQuantity),
-      unitCost: r.unitCost !== null ? Number(r.unitCost) : null,
-      estimatedCost: r.estimatedCost !== null ? Number(r.estimatedCost) : null,
-      reason: r.reason,
-      notes: r.notes || "",
-      outletId: r.outletId,
-      outletCode: r.outlet.code,
-      departmentId: r.departmentId,
-      departmentName: r.department?.name || null,
-      recordedBy: r.recordedBy.displayName,
-    }));
+    const wastageItems = await prisma.$queryRawUnsafe<
+      Array<{ id: string; name: string; unit: string }>
+    >(
+      `SELECT id::text, name, unit FROM wastage_items WHERE organization_id = $1::uuid`,
+      user.organizationId
+    );
+    const wastageItemMap = new Map(wastageItems.map((wi) => [wi.id, wi]));
+
+    const sessionRows = await prisma.$queryRawUnsafe<
+      Array<{ id: string; session: string | null; entry_unit: string | null }>
+    >(
+      `SELECT wr.id::text, wr.session, wr.entry_unit FROM wastage_records wr JOIN outlets o ON o.id = wr.outlet_id WHERE o.organization_id = $1::uuid`,
+      user.organizationId
+    );
+    const sessionMap = new Map(sessionRows.map((sr) => [sr.id, sr.session]));
+    const entryUnitMap = new Map(sessionRows.map((sr) => [sr.id, sr.entry_unit]));
+
+    const mapped = records.map((r) => {
+      const wi = (r as unknown as { wastageItemId?: string | null }).wastageItemId
+        ? wastageItemMap.get((r as unknown as { wastageItemId?: string | null }).wastageItemId!)
+        : undefined;
+      return {
+        id: r.id,
+        date: r.date.toISOString().split("T")[0],
+        session: sessionMap.get(r.id) ?? null,
+        itemId: (r as unknown as { wastageItemId?: string | null }).wastageItemId ?? r.preparationItemId ?? "",
+        itemName: wi?.name ?? r.preparationItem?.name ?? "Unknown Item",
+        itemCode: r.preparationItem?.code ?? "WASTAGE",
+        unit: entryUnitMap.get(r.id) ?? wi?.unit ?? r.preparationItem?.unit ?? "",
+        wastedQuantity: Number(r.wastedQuantity),
+        unitCost: r.unitCost !== null ? Number(r.unitCost) : null,
+        estimatedCost: r.estimatedCost !== null ? Number(r.estimatedCost) : null,
+        reason: r.reason,
+        notes: r.notes || "",
+        outletId: r.outletId,
+        outletCode: r.outlet.code,
+        departmentId: r.departmentId,
+        departmentName: r.department?.name || null,
+        recordedBy: r.recordedBy.displayName,
+      };
+    });
 
     return NextResponse.json({
       success: true,
@@ -119,6 +142,54 @@ export async function POST(request: Request) {
     const wasteQty = Number(wastedQuantity);
     if (isNaN(wasteQty) || wasteQty <= 0) {
       return NextResponse.json({ error: "Wasted quantity must be a positive number greater than 0" }, { status: 400 });
+    }
+
+    if ((body as { wastageItemId?: string }).wastageItemId) {
+      const wItemId = String((body as { wastageItemId?: string }).wastageItemId).trim();
+      const qty = Number(wastedQuantity);
+      if (!Number.isFinite(qty) || qty <= 0) {
+        return NextResponse.json({ error: "Wasted quantity must be a positive number greater than 0" }, { status: 400 });
+      }
+      const entryDate = date ? new Date(date) : new Date();
+      const dateStr = entryDate.toISOString().split("T")[0];
+
+      const wi = await prisma.$queryRawUnsafe<Array<{ id: string; name: string; unit: string }>>(
+        `SELECT id::text, name, unit FROM wastage_items WHERE id = $1::uuid AND organization_id = $2::uuid AND is_active = true LIMIT 1`,
+        wItemId,
+        user.organizationId
+      );
+      if (wi.length === 0) {
+        return NextResponse.json({ error: "Selected wastage item does not exist or is inactive" }, { status: 404 });
+      }
+
+      const sessionVal =
+        typeof body.session === "string" && ["Breakfast", "Lunch", "Dinner"].includes(body.session)
+          ? body.session
+          : null;
+      if (!sessionVal) {
+        return NextResponse.json({ error: "Valid session (Breakfast, Lunch, Dinner) is required" }, { status: 400 });
+      }
+      const entryUnitVal =
+        typeof body.entryUnit === "string" && ["grams", "No.s"].includes(body.entryUnit)
+          ? body.entryUnit
+          : null;
+
+      const created = await prisma.wastageRecord.create({
+        data: {
+          outletId: targetOutletId,
+          wastageItemId: wItemId,
+          recordedById: user.id,
+          date: new Date(`${dateStr}T00:00:00.000Z`),
+          session: sessionVal,
+          entryUnit: entryUnitVal,
+          wastedQuantity: new Prisma.Decimal(qty),
+          reason: "Wastage",
+          notes: notes ? String(notes).trim() : null,
+        },
+        select: { id: true },
+      });
+
+      return NextResponse.json({ success: true, id: created.id }, { status: 201 });
     }
 
     if (!itemId) {
@@ -192,7 +263,7 @@ export async function POST(request: Request) {
 
       await validateRestaurantDepartment(context, departmentId || item.departmentId || null);
 
-      return await tx.wastageRecord.create({
+      const created = await tx.wastageRecord.create({
         data: {
           outletId: targetOutletId,
           preparationItemId: item.id,
@@ -210,6 +281,21 @@ export async function POST(request: Request) {
           outlet: { select: { code: true } },
         },
       });
+      if (typeof body.session === "string" && ["Breakfast", "Lunch", "Dinner"].includes(body.session)) {
+        await tx.$executeRawUnsafe(
+          `UPDATE wastage_records SET session = $1 WHERE id = $2::uuid`,
+          body.session,
+          created.id
+        );
+      }
+      if (typeof body.entryUnit === "string" && ["grams", "No.s"].includes(body.entryUnit)) {
+        await tx.$executeRawUnsafe(
+          `UPDATE wastage_records SET entry_unit = $1 WHERE id = $2::uuid`,
+          body.entryUnit,
+          created.id
+        );
+      }
+      return created;
     });
 
     return NextResponse.json({
@@ -219,9 +305,9 @@ export async function POST(request: Request) {
         id: newRecord.id,
         date: newRecord.date.toISOString().split("T")[0],
         itemId: newRecord.preparationItemId,
-        itemName: newRecord.preparationItem.name,
-        itemCode: newRecord.preparationItem.code,
-        unit: newRecord.preparationItem.unit,
+        itemName: newRecord.preparationItem?.name ?? "Unknown Item",
+        itemCode: newRecord.preparationItem?.code ?? "WASTAGE",
+        unit: newRecord.preparationItem?.unit ?? "",
         wastedQuantity: Number(newRecord.wastedQuantity),
         unitCost: newRecord.unitCost !== null ? Number(newRecord.unitCost) : null,
         estimatedCost: newRecord.estimatedCost !== null ? Number(newRecord.estimatedCost) : null,
@@ -244,6 +330,10 @@ export async function POST(request: Request) {
     console.error("[Dashboard Wastage POST Error]:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
+}
+
+export async function PATCH(request: Request) {
+  return PUT(request);
 }
 
 /**
@@ -285,6 +375,73 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Wasted quantity must be greater than 0" }, { status: 400 });
     }
 
+    // Basic Wastage Master Data records do not require Preparation logs.
+    if (existing.wastageItemId || body.wastageItemId) {
+      const targetWastageItemId = String(body.wastageItemId || existing.wastageItemId);
+      const wi = await prisma.wastageItem.findFirst({
+        where: {
+          id: targetWastageItemId,
+          organizationId: user.organizationId,
+          isActive: true,
+        },
+        select: { id: true, name: true, unit: true },
+      });
+      if (!wi) {
+        return NextResponse.json({ error: "Selected wastage item does not exist or is inactive" }, { status: 404 });
+      }
+
+      const sessionVal =
+        typeof body.session === "string" && ["Breakfast", "Lunch", "Dinner"].includes(body.session)
+          ? body.session
+          : existing.session;
+      if (!sessionVal || !["Breakfast", "Lunch", "Dinner"].includes(sessionVal)) {
+        return NextResponse.json({ error: "Valid session (Breakfast, Lunch, Dinner) is required" }, { status: 400 });
+      }
+
+      const entryUnitVal =
+        typeof body.entryUnit === "string" && ["grams", "No.s"].includes(body.entryUnit)
+          ? body.entryUnit
+          : body.entryUnit === null
+            ? null
+            : existing.entryUnit;
+
+      const dateStr =
+        typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
+          ? body.date
+          : existing.date.toISOString().split("T")[0];
+
+      const updated = await prisma.wastageRecord.update({
+        where: { id },
+        data: {
+          date: new Date(`${dateStr}T00:00:00.000Z`),
+          session: sessionVal,
+          wastageItemId: targetWastageItemId,
+          entryUnit: entryUnitVal,
+          wastedQuantity: new Prisma.Decimal(wasteQty),
+          notes: notes !== undefined ? (notes ? String(notes).trim() : null) : existing.notes,
+        },
+        include: {
+          outlet: { select: { code: true } },
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: "Wastage record updated successfully",
+        record: {
+          id: updated.id,
+          date: updated.date.toISOString().split("T")[0],
+          session: updated.session,
+          itemId: updated.wastageItemId,
+          itemName: wi.name,
+          unit: updated.entryUnit ?? wi.unit,
+          wastedQuantity: Number(updated.wastedQuantity),
+          notes: updated.notes || "",
+          outletCode: updated.outlet.code,
+        },
+      });
+    }
+
     // Concurrency-safe check inside transaction
     await validateRestaurantDepartment(context, departmentId || null);
 
@@ -314,7 +471,7 @@ export async function PUT(request: Request) {
 
       if (wasteQty > available) {
         throw new Error(
-          `VALIDATION: Wasted quantity (${wasteQty} ${existing.preparationItem.unit}) exceeds available prepared quantity (${available.toFixed(2)} ${existing.preparationItem.unit}).`
+          `VALIDATION: Wasted quantity (${wasteQty} ${existing.preparationItem?.unit ?? ""}) exceeds available prepared quantity (${available.toFixed(2)} ${existing.preparationItem?.unit ?? ""}).`
         );
       }
 
@@ -324,7 +481,7 @@ export async function PUT(request: Request) {
         estimatedCost = unitCost.mul(new Prisma.Decimal(wasteQty));
       }
 
-      return await tx.wastageRecord.update({
+      const updated = await tx.wastageRecord.update({
         where: { id },
         data: {
           wastedQuantity: new Prisma.Decimal(wasteQty),
@@ -338,6 +495,21 @@ export async function PUT(request: Request) {
           outlet: { select: { code: true } },
         },
       });
+      if (typeof body.session === "string" && ["Breakfast", "Lunch", "Dinner"].includes(body.session)) {
+        await tx.$executeRawUnsafe(
+          `UPDATE wastage_records SET session = $1 WHERE id = $2::uuid`,
+          body.session,
+          updated.id
+        );
+      }
+      if (typeof body.entryUnit === "string" && ["grams", "No.s"].includes(body.entryUnit)) {
+        await tx.$executeRawUnsafe(
+          `UPDATE wastage_records SET entry_unit = $1 WHERE id = $2::uuid`,
+          body.entryUnit,
+          updated.id
+        );
+      }
+      return updated;
     });
 
     return NextResponse.json({
@@ -347,9 +519,9 @@ export async function PUT(request: Request) {
         id: updated.id,
         date: updated.date.toISOString().split("T")[0],
         itemId: updated.preparationItemId,
-        itemName: updated.preparationItem.name,
-        itemCode: updated.preparationItem.code,
-        unit: updated.preparationItem.unit,
+        itemName: updated.preparationItem?.name ?? "Unknown Item",
+        itemCode: updated.preparationItem?.code ?? "WASTAGE",
+        unit: updated.preparationItem?.unit ?? "",
         wastedQuantity: Number(updated.wastedQuantity),
         unitCost: updated.unitCost !== null ? Number(updated.unitCost) : null,
         estimatedCost: updated.estimatedCost !== null ? Number(updated.estimatedCost) : null,

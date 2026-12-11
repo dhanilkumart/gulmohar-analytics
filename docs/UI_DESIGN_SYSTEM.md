@@ -91,3 +91,8 @@ Before marking any UI task complete:
 - **Average Sales:** `Total Sales (GST-inclusive) ÷ inclusive calendar days` (including closed days).
 - **Wastage & breakage:** Quantity-only; never deducted as monetary expenses in `Estimated Contribution` or P&L.
 - **Currency formatting:** Always use `inr()` from `src/lib/format.ts` (`₹`, Indian number grouping, 2 decimal places by default).
+
+
+## Table Standards
+- **Sticky Column Headings**: All vertically scrollable tables must keep their `<TableHeader>` fixed at the top (`sticky top-0 z-10 bg-card`).
+- **Row Hover Color**: All data table rows must use the subtle light-blue hover background `hover:bg-[#f6fbff]`.
