@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/scope";
 import { prisma } from "@/lib/db/client";
+import { recordActivity } from "@/lib/audit/activity-log";
 
 async function requireAuth(roles?: Array<"admin" | "manager" | "operator">) {
   const user = await getCurrentUser();
@@ -55,6 +56,16 @@ export async function POST(req: Request) {
     unit
   );
 
+  await recordActivity(prisma, {
+    organizationId: scope.organizationId,
+    actorUserId: scope.id,
+    actorRole: scope.role,
+    action: "CREATE",
+    module: "MASTER_DATA",
+    entityId: created[0].id,
+    afterData: { name: created[0].name, unit: created[0].unit, isActive: created[0].is_active },
+  });
+
   return NextResponse.json({ item: created[0] }, { status: 201 });
 }
 
@@ -85,6 +96,16 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Wastage item not found." }, { status: 404 });
   }
 
+  await recordActivity(prisma, {
+    organizationId: scope.organizationId,
+    actorUserId: scope.id,
+    actorRole: scope.role,
+    action: "UPDATE",
+    module: "MASTER_DATA",
+    entityId: updated[0].id,
+    afterData: { name: updated[0].name, unit: updated[0].unit, isActive: updated[0].is_active },
+  });
+
   return NextResponse.json({ item: updated[0] });
 }
 
@@ -103,6 +124,15 @@ export async function DELETE(req: Request) {
     id,
     scope.organizationId
   );
+  await recordActivity(prisma, {
+    organizationId: scope.organizationId,
+    actorUserId: scope.id,
+    actorRole: scope.role,
+    action: "STATUS_CHANGE",
+    module: "MASTER_DATA",
+    entityId: id,
+    afterData: { isActive: false },
+  });
 
   return NextResponse.json({ ok: true });
 }

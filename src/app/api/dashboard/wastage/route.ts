@@ -1,6 +1,8 @@
 import { resolveRestaurantContext, assertRestaurantRecord, validateRestaurantDepartment } from "@/lib/context/restaurant-context";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/scope";
+import { isOwnRecordRequired } from "@/lib/auth/permissions";
+import { recordActivity } from "@/lib/audit/activity-log";
 import { prisma } from "@/lib/db/client";
 import { Prisma } from "@prisma/client";
 
@@ -188,6 +190,16 @@ export async function POST(request: Request) {
         },
         select: { id: true },
       });
+      await recordActivity(prisma, {
+        organizationId: user.organizationId,
+        outletId: targetOutletId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "CREATE",
+        module: "WASTAGE",
+        entityId: created.id,
+        afterData: { wastageItemId: wItemId, date: dateStr, session: sessionVal, entryUnit: entryUnitVal, wastedQuantity: qty },
+      });
 
       return NextResponse.json({ success: true, id: created.id }, { status: 201 });
     }
@@ -369,6 +381,12 @@ export async function PUT(request: Request) {
 
     const context = await resolveRestaurantContext(user);
     assertRestaurantRecord(context, existing);
+    if (isOwnRecordRequired(user.role) && existing.recordedById !== user.id) {
+      return NextResponse.json({ error: "Forbidden: Staff can only delete their own wastage records." }, { status: 403 });
+    }
+    if (isOwnRecordRequired(user.role) && existing.recordedById !== user.id) {
+      return NextResponse.json({ error: "Forbidden: Staff can only edit their own wastage records." }, { status: 403 });
+    }
 
     const wasteQty = Number(wastedQuantity);
     if (isNaN(wasteQty) || wasteQty <= 0) {
@@ -422,6 +440,30 @@ export async function PUT(request: Request) {
         },
         include: {
           outlet: { select: { code: true } },
+        },
+      });
+
+      await recordActivity(prisma, {
+        organizationId: user.organizationId,
+        outletId: existing.outletId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "UPDATE",
+        module: "WASTAGE",
+        entityId: updated.id,
+        beforeData: {
+          date: existing.date.toISOString().slice(0, 10),
+          session: existing.session,
+          wastageItemId: existing.wastageItemId,
+          entryUnit: existing.entryUnit,
+          wastedQuantity: Number(existing.wastedQuantity),
+        },
+        afterData: {
+          date: updated.date.toISOString().slice(0, 10),
+          session: updated.session,
+          wastageItemId: updated.wastageItemId,
+          entryUnit: updated.entryUnit,
+          wastedQuantity: Number(updated.wastedQuantity),
         },
       });
 
@@ -575,8 +617,28 @@ export async function DELETE(request: Request) {
 
     const context = await resolveRestaurantContext(user);
     assertRestaurantRecord(context, existing);
+    if (isOwnRecordRequired(user.role) && existing.recordedById !== user.id) {
+      return NextResponse.json({ error: "Forbidden: Staff can only delete their own wastage records." }, { status: 403 });
+    }
+    if (isOwnRecordRequired(user.role) && existing.recordedById !== user.id) {
+      return NextResponse.json({ error: "Forbidden: Staff can only edit their own wastage records." }, { status: 403 });
+    }
 
     await prisma.wastageRecord.delete({ where: { id } });
+    await recordActivity(prisma, {
+      organizationId: context.organizationId,
+      outletId: existing.outletId,
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "DELETE",
+      module: "WASTAGE",
+      entityId: id,
+      beforeData: {
+        wastageItemId: existing.wastageItemId,
+        wastedQuantity: Number(existing.wastedQuantity),
+        date: existing.date.toISOString().slice(0, 10),
+      },
+    });
 
     return NextResponse.json({
       success: true,

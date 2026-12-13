@@ -5,12 +5,14 @@ import { CategorySalesTable } from "@/components/dashboard/category-sales-table"
 import { ItemPerformanceSection } from "@/components/dashboard/item-performance-section";
 import { DailySalesPurchaseConsumptionSection } from "@/components/dashboard/daily-sales-purchase-consumption-section";
 import { WastageAnalyticsSection } from "@/components/dashboard/wastage-analytics-section";
+import { Tier5PlSection } from "@/components/dashboard/tier5-pl-section";
 import { getDashboardSalesScope } from "@/lib/auth/dashboard-sales-scope";
 import { parseGlobalRangeParams, type RawSearchParams } from "@/lib/date-range-params";
 import { getAnalyticsKpiDashboardData, getTier2SalesAnalysisData } from "@/lib/analytics/analytics-kpis";
 import { getItemPerformance } from "@/lib/analytics/item-performance";
 import { getDailySalesPurchaseConsumption } from "@/lib/analytics/daily-sales-purchase-consumption";
 import { getWastageAnalytics } from "@/lib/analytics/wastage-register";
+import { getMonthlyPlReport, getProfitabilityTrend } from "@/lib/analytics/pl";
 
 export default async function AnalyticsPage({
   searchParams,
@@ -20,12 +22,14 @@ export default async function AnalyticsPage({
   const params = await searchParams;
   const { range } = parseGlobalRangeParams(params);
   const scope = await getDashboardSalesScope();
-  const [data, tier2, tier3, dailyTable, wastageAnalytics] = await Promise.all([
+  const [data, tier2, tier3, dailyTable, wastageAnalytics, plReport, trendPoints] = await Promise.all([
     getAnalyticsKpiDashboardData(range, scope),
     getTier2SalesAnalysisData(range, scope),
     getItemPerformance(range, scope),
     getDailySalesPurchaseConsumption(range, scope),
     getWastageAnalytics(range, scope),
+    getMonthlyPlReport(range, scope),
+    getProfitabilityTrend(6, scope, range.to),
   ]);
 
   return (
@@ -66,6 +70,8 @@ export default async function AnalyticsPage({
           </div>
         </div>
       </section>
+
+      <Tier5PlSection data={plReport} trendPoints={trendPoints} />
     </PageContainer>
   );
 }

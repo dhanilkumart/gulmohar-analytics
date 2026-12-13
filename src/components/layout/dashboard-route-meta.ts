@@ -25,8 +25,28 @@ export const DASHBOARD_ROUTES_META: Record<string, DashboardRouteMeta> = {
     description: "Product margins based on product-level food cost",
   },
   "/dashboard/wastage": {
-    title: "Wastage & Preparation",
-    description: "Track kitchen batch preparation, validate available stock, and analyze operational food waste",
+    title: "Wastage Register",
+    description: "Track quantity-only kitchen wastage by date, session, and master item.",
+  },
+  "/dashboard/purchases-consumption": {
+    title: "Purchases & Consumption",
+    description: "Track daily purchases and consumption entries by category.",
+  },
+  "/dashboard/operating-expenses": {
+    title: "Operating Expenses",
+    description: "Manage Staff Welfare and Admin Expenses.",
+  },
+  "/dashboard/menu-cost": {
+    title: "Menu Cost",
+    description: "Manage product material costs and effective-dated costing.",
+  },
+  "/dashboard/pl": {
+    title: "Profit & Loss",
+    description: "Monthly Profit & Loss statement and EBITDA overview.",
+  },
+  "/dashboard/activity-logs": {
+    title: "Activity Log",
+    description: "Read-only audit trail of operational and master-data changes.",
   },
   "/dashboard/manpower": {
     title: "Manpower",
@@ -62,7 +82,7 @@ export function getDashboardRouteMeta(pathname: string): DashboardRouteMeta {
 
   // Prefix match (for nested subroutes if any)
   for (const [route, meta] of Object.entries(DASHBOARD_ROUTES_META)) {
-    if (route !== "/dashboard" && pathname.startsWith(route)) {
+    if (route !== "/dashboard" && (pathname === route || pathname.startsWith(`${route}/`))) {
       return meta;
     }
   }

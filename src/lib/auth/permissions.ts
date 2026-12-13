@@ -1,4 +1,4 @@
-export type AppRole = "admin" | "manager" | "operator";
+export type AppRole = "admin" | "manager" | "operator" | "operation_manager" | "staff";
 
 export type AppModule =
   | "executive_dashboard"
@@ -47,7 +47,57 @@ const ROLE_PERMISSIONS: Record<AppRole, Set<AppModule>> = {
     "breakage_entry",
     "operator_portal",
   ]),
+  operation_manager: new Set<AppModule>([
+    "wastage_dashboard",
+    "wastage_entry",
+    "wastage_manage",
+    "breakage_dashboard",
+    "breakage_entry",
+    "breakage_manage",
+  ]),
+  staff: new Set<AppModule>([
+    "wastage_dashboard",
+    "wastage_entry",
+    "breakage_dashboard",
+    "breakage_entry",
+  ]),
 };
+
+const OPERATION_ALLOWED_PREFIXES = [
+  "/dashboard/purchases-consumption",
+  "/dashboard/operating-expenses",
+  "/dashboard/wastage",
+  "/dashboard/breakage",
+  "/dashboard/activity-logs",
+];
+
+export function canAccessDashboardRoute(role: string, pathname: string): boolean {
+  const normalized = role.toLowerCase();
+  if (normalized === "admin") return true;
+  if (normalized === "manager") {
+    return !pathname.startsWith("/dashboard/outlets");
+  }
+  if (normalized === "operation_manager") {
+    return (
+      OPERATION_ALLOWED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
+      pathname === "/dashboard/master-data" ||
+      pathname.startsWith("/dashboard/master-data/")
+    );
+  }
+  if (normalized === "staff") {
+    return OPERATION_ALLOWED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  }
+  return false;
+}
+
+export function canManageMasterData(role: string): boolean {
+  const normalized = role.toLowerCase();
+  return normalized === "admin" || normalized === "operation_manager";
+}
+
+export function isOwnRecordRequired(role: string): boolean {
+  return role.toLowerCase() === "staff";
+}
 
 /**
  * Checks if a given role has permission to access a specific application module.

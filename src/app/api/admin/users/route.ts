@@ -159,7 +159,7 @@ export async function POST(request: Request) {
     const targetRole = String(role || "").toUpperCase();
 
     if (!(targetRole in AppRole)) {
-      return NextResponse.json({ error: "Valid role (ADMIN, MANAGER, or OPERATOR) is required" }, { status: 400 });
+      return NextResponse.json({ error: "Valid role (ADMIN, OPERATION_MANAGER, or STAFF) is required" }, { status: 400 });
     }
 
     // 2. Role authorization rules:
@@ -182,10 +182,10 @@ export async function POST(request: Request) {
     // 4. Validate outlet assignments
     const outletIds: string[] = Array.isArray(assignedOutletIds) ? assignedOutletIds : [];
 
-    // Operators MUST have at least one valid outlet assignment
-    if (targetRole === "OPERATOR" && outletIds.length === 0) {
+    // Operational roles MUST have at least one valid outlet assignment
+    if ((targetRole === "OPERATOR" || targetRole === "OPERATION_MANAGER" || targetRole === "STAFF") && outletIds.length === 0) {
       return NextResponse.json(
-        { error: "Operator accounts must be assigned to at least one outlet" },
+        { error: `${targetRole} accounts must be assigned to at least one outlet` },
         { status: 400 }
       );
     }
@@ -357,9 +357,9 @@ export async function PUT(request: Request) {
     let outletIds: string[] | undefined = undefined;
     if (Array.isArray(assignedOutletIds)) {
       outletIds = assignedOutletIds;
-      if (nextRole === "OPERATOR" && outletIds.length === 0) {
+      if ((nextRole === "OPERATOR" || nextRole === "OPERATION_MANAGER" || nextRole === "STAFF") && outletIds.length === 0) {
         return NextResponse.json(
-          { error: "Operator accounts must have at least one assigned outlet" },
+          { error: `${nextRole} accounts must have at least one assigned outlet` },
           { status: 400 }
         );
       }

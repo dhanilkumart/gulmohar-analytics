@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { MetricCard } from "@/components/dashboard/ui-kit";
 import { KpiMiniChart } from "@/components/dashboard/kpi-mini-chart";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { DetailDrawer } from "@/components/ui/detail-drawer";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -380,15 +380,14 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         ))}
       </div>
 
-      <Sheet open={selectedKpi !== null} onOpenChange={(open) => !open && setSelectedId(null)}>
-        <SheetContent className="overflow-y-auto p-6 sm:max-w-md">
-          {selectedKpi ? (
-            <>
-              <SheetHeader className="p-0 pr-6 text-left">
-                <SheetTitle>{selectedKpi.label}</SheetTitle>
-                <SheetDescription>{selectedKpi.description}</SheetDescription>
-              </SheetHeader>
-              <div className="mt-4 space-y-4 text-sm">
+      <DetailDrawer
+        open={selectedKpi !== null}
+        onOpenChange={(open) => !open && setSelectedId(null)}
+        title={selectedKpi?.label ?? ""}
+        description={selectedKpi?.description}
+      >
+        {selectedKpi ? (
+          <div className="space-y-4 text-sm">
                 <div className="flex items-center justify-between gap-4 rounded-lg border p-3.5">
                   <span className="text-muted-foreground">Current Value</span>
                   <span className="text-lg font-bold tabular-nums">{selectedKpi.value}</span>
@@ -479,10 +478,8 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
                   )}
                 </div>
               </div>
-            </>
           ) : null}
-        </SheetContent>
-      </Sheet>
+      </DetailDrawer>
 
       <Dialog open={missingDishesOpen} onOpenChange={setMissingDishesOpen}>
         <DialogContent className="w-[92vw] max-w-4xl sm:max-w-4xl max-h-[82vh] flex flex-col">

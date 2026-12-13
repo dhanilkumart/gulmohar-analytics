@@ -1,6 +1,8 @@
 import { resolveRestaurantContext, assertRestaurantRecord, validateRestaurantDepartment } from "@/lib/context/restaurant-context";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/scope";
+import { isOwnRecordRequired } from "@/lib/auth/permissions";
+import { recordActivity } from "@/lib/audit/activity-log";
 import { prisma } from "@/lib/db/client";
 import { Prisma } from "@prisma/client";
 
@@ -174,6 +176,17 @@ export async function POST(request: Request) {
       },
     });
 
+    await recordActivity(prisma, {
+      organizationId: context.organizationId,
+      outletId: targetOutletId,
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "CREATE",
+      module: "BREAKAGE",
+      entityId: newRecord.id,
+      afterData: { item: newRecord.item, brokenQty: newRecord.brokenQty, date: newRecord.date.toISOString().slice(0, 10) },
+    });
+
     return NextResponse.json({
       success: true,
       message: "Breakage record created",
@@ -236,6 +249,9 @@ export async function PUT(request: Request) {
     // Verify outlet scope authority
     const context = await resolveRestaurantContext(user);
     assertRestaurantRecord(context, existing);
+    if (isOwnRecordRequired(user.role) && existing.recordedById !== user.id) {
+      return NextResponse.json({ error: "Forbidden: Staff can only edit their own breakage records." }, { status: 403 });
+    }
 
     const qty = quantity !== undefined ? parseInt(String(quantity), 10) : existing.brokenQty;
 
@@ -275,6 +291,18 @@ export async function PUT(request: Request) {
       include: {
         department: { select: { name: true } },
       },
+    });
+
+    await recordActivity(prisma, {
+      organizationId: context.organizationId,
+      outletId: existing.outletId,
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "UPDATE",
+      module: "BREAKAGE",
+      entityId: updated.id,
+      beforeData: { item: existing.item, brokenQty: existing.brokenQty, date: existing.date.toISOString().slice(0, 10) },
+      afterData: { item: updated.item, brokenQty: updated.brokenQty, date: updated.date.toISOString().slice(0, 10) },
     });
 
     return NextResponse.json({
@@ -339,9 +367,26 @@ export async function DELETE(request: Request) {
     // Verify outlet scope authority
     const context = await resolveRestaurantContext(user);
     assertRestaurantRecord(context, existing);
+    if (isOwnRecordRequired(user.role) && existing.recordedById !== user.id) {
+      return NextResponse.json({ error: "Forbidden: Staff can only edit their own breakage records." }, { status: 403 });
+    }
 
     await prisma.breakageRecord.delete({
       where: { id },
+    });
+    await recordActivity(prisma, {
+      organizationId: context.organizationId,
+      outletId: existing.outletId,
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "DELETE",
+      module: "BREAKAGE",
+      entityId: id,
+      beforeData: {
+        item: existing.item,
+        brokenQty: existing.brokenQty,
+        date: existing.date.toISOString().slice(0, 10),
+      },
     });
 
     return NextResponse.json({

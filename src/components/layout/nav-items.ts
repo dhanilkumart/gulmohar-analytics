@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
+  History,
   LayoutDashboard,
   TrendingUp,
   HandCoins,
@@ -53,6 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Wastage & Preparation", href: "/dashboard/wastage", icon: Trash2 },
       { label: "Manpower", href: "/dashboard/manpower", icon: Users },
       { label: "Breakage", href: "/dashboard/breakage", icon: GaugeCircle },
+      { label: "Activity Log", href: "/dashboard/activity-logs", icon: History },
     ],
   },
   {

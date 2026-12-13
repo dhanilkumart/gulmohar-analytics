@@ -130,3 +130,301 @@ export async function getMonthlyPlOverview(outletId: string, monthKey: string) {
     },
   };
 }
+
+export interface PlLineItem {
+  particular: string;
+  amount: number;
+  percentOfNetSales: number | null;
+}
+
+export interface PlCommissionLine {
+  platform: string;
+  platformSales: number;
+  ratePercent: number;
+  amount: number;
+  percentOfNetSales: number | null;
+}
+
+export interface MonthlyPlReport {
+  periodLabel: string;
+  netSales: number;
+  storesAndConsumables: number;
+  storesAndConsumablesPercent: number | null;
+  staffWelfareItems: PlLineItem[];
+  staffWelfareTotal: number;
+  staffWelfarePercent: number | null;
+  adminExpenseItems: PlLineItem[];
+  adminExpensesTotal: number;
+  adminExpensesPercent: number | null;
+  totalExpenses: number;
+  totalExpensesPercent: number | null;
+  ebitda: number;
+  ebitdaPercent: number | null;
+  hasConsumptionData: boolean;
+  hasExpenseData: boolean;
+  isComplete: boolean;
+  missingInputs: string[];
+}
+
+export function computePlatformCommission(
+  platformSalesInclGst: number,
+  ratePercent: number
+): number {
+  if (!Number.isFinite(platformSalesInclGst) || platformSalesInclGst <= 0) return 0;
+  if (!Number.isFinite(ratePercent) || ratePercent <= 0) return 0;
+  return Number(((platformSalesInclGst * ratePercent) / 100).toFixed(2));
+}
+
+export function calculatePlLinePercent(amount: number, netSales: number): number | null {
+  if (!Number.isFinite(netSales) || netSales <= 0) return null;
+  return Number(((amount / netSales) * 100).toFixed(2));
+}
+
+export async function getMonthlyPlReport(
+  range: { from: string; to: string; label?: string },
+  scope?: { outletId?: string | null; organizationId?: string | null }
+): Promise<MonthlyPlReport> {
+  const outletId = scope?.outletId ?? null;
+  const organizationId = scope?.organizationId ?? null;
+  const startDate = new Date(`${range.from}T00:00:00.000Z`);
+  const endDate = new Date(`${range.to}T00:00:00.000Z`);
+
+  if (!outletId || !organizationId) {
+    return {
+      periodLabel: range.label ?? `${range.from} to ${range.to}`,
+      netSales: 0,
+      storesAndConsumables: 0,
+      storesAndConsumablesPercent: null,
+      staffWelfareItems: [],
+      staffWelfareTotal: 0,
+      staffWelfarePercent: null,
+      adminExpenseItems: [],
+      adminExpensesTotal: 0,
+      adminExpensesPercent: null,
+      totalExpenses: 0,
+      totalExpensesPercent: null,
+      ebitda: 0,
+      ebitdaPercent: null,
+      hasConsumptionData: false,
+      hasExpenseData: false,
+      isComplete: false,
+      missingInputs: ["Outlet scope"],
+    };
+  }
+
+  const [salesAgg, consumptionAgg, expenseEntries] =
+    await Promise.all([
+      prisma.salesOrder.aggregate({
+        where: {
+          outletId,
+          status: "Success",
+          orderDate: { gte: startDate, lte: endDate },
+        },
+        _sum: { totalAmount: true, taxTotal: true },
+      }),
+      prisma.dailyConsumptionEntry.aggregate({
+        where: {
+          outletId,
+          transactionDate: { gte: startDate, lte: endDate },
+        },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      prisma.operatingExpenseEntry.findMany({
+        where: {
+          outletId,
+          expenseDate: { gte: startDate, lte: endDate },
+        },
+        include: { category: { select: { name: true, group: true } } },
+      }),
+    ]);
+
+  const netSales = Number(
+    (
+      Number(salesAgg._sum?.totalAmount ?? 0) - Number(salesAgg._sum?.taxTotal ?? 0)
+    ).toFixed(2)
+  );
+  const storesAndConsumables = Number(Number(consumptionAgg._sum.amount ?? 0).toFixed(2));
+  const hasConsumptionData = consumptionAgg._count._all > 0;
+
+  const staffWelfareMap = new Map<string, number>();
+  const adminExpenseMap = new Map<string, number>();
+
+  for (const entry of expenseEntries) {
+    const amt = Number(entry.amount);
+    if (entry.category.group === "STAFF_WELFARE") {
+      staffWelfareMap.set(entry.category.name, (staffWelfareMap.get(entry.category.name) ?? 0) + amt);
+    } else {
+      adminExpenseMap.set(entry.category.name, (adminExpenseMap.get(entry.category.name) ?? 0) + amt);
+    }
+  }
+
+  const staffWelfareItems: PlLineItem[] = Array.from(staffWelfareMap.entries()).map(
+    ([particular, amount]) => ({
+      particular,
+      amount: Number(amount.toFixed(2)),
+      percentOfNetSales: calculatePlLinePercent(amount, netSales),
+    })
+  );
+  const staffWelfareTotal = Number(
+    staffWelfareItems.reduce((s, i) => s + i.amount, 0).toFixed(2)
+  );
+
+  const adminExpenseItems: PlLineItem[] = Array.from(adminExpenseMap.entries()).map(
+    ([particular, amount]) => ({
+      particular,
+      amount: Number(amount.toFixed(2)),
+      percentOfNetSales: calculatePlLinePercent(amount, netSales),
+    })
+  );
+  const adminExpensesTotal = Number(
+    adminExpenseItems.reduce((s, i) => s + i.amount, 0).toFixed(2)
+  );
+
+  const totalExpenses = Number(
+    (storesAndConsumables + staffWelfareTotal + adminExpensesTotal).toFixed(2)
+  );
+  const ebitda = Number((netSales - totalExpenses).toFixed(2));
+  const hasExpenseData = expenseEntries.length > 0;
+  const missingInputs: string[] = [];
+  if (!hasConsumptionData) missingInputs.push("Stores & Consumables (daily consumption)");
+  if (!hasExpenseData) missingInputs.push("Operating Expenses (Staff Welfare / Admin Expenses)");
+
+  return {
+    periodLabel: range.label ?? `${range.from} to ${range.to}`,
+    netSales,
+    storesAndConsumables,
+    storesAndConsumablesPercent: calculatePlLinePercent(storesAndConsumables, netSales),
+    staffWelfareItems,
+    staffWelfareTotal,
+    staffWelfarePercent: calculatePlLinePercent(staffWelfareTotal, netSales),
+    adminExpenseItems,
+    adminExpensesTotal,
+    adminExpensesPercent: calculatePlLinePercent(adminExpensesTotal, netSales),
+    totalExpenses,
+    totalExpensesPercent: calculatePlLinePercent(totalExpenses, netSales),
+    ebitda,
+    ebitdaPercent: calculatePlLinePercent(ebitda, netSales),
+    hasConsumptionData,
+    hasExpenseData,
+    isComplete: hasConsumptionData && hasExpenseData,
+    missingInputs,
+  };
+}
+
+export interface ProfitabilityTrendPoint {
+  monthKey: string;
+  monthLabel: string;
+  netSales: number;
+  totalExpenses: number;
+  ebitda: number;
+  ebitdaMargin: number | null;
+  hasConsumptionData: boolean;
+  hasExpenseData: boolean;
+  isComplete: boolean;
+}
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function buildSixMonthWindowKeys(
+  endDateStr?: string,
+  monthsCount = 6
+): string[] {
+  const anchor = endDateStr ? new Date(`${endDateStr}T00:00:00.000Z`) : new Date();
+  const endYear = anchor.getUTCFullYear();
+  const endMonth = anchor.getUTCMonth();
+
+  const monthKeys: string[] = [];
+  for (let i = monthsCount - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(endYear, endMonth - i, 1));
+    monthKeys.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
+  }
+  return monthKeys;
+}
+
+export async function getProfitabilityTrend(
+  monthsCount: number,
+  scope?: { outletId?: string | null; organizationId?: string | null },
+  endDateStr?: string
+): Promise<ProfitabilityTrendPoint[]> {
+  const outletId = scope?.outletId ?? null;
+  const organizationId = scope?.organizationId ?? null;
+  if (!outletId || !organizationId) return [];
+
+  const monthKeys = buildSixMonthWindowKeys(endDateStr, monthsCount);
+  const [endYear, endMonth1Based] = monthKeys[monthKeys.length - 1].split("-").map(Number);
+  const endMonth = endMonth1Based - 1;
+
+  const startDate = new Date(`${monthKeys[0]}-01T00:00:00.000Z`);
+  const endExclusive = new Date(Date.UTC(endYear, endMonth + 1, 1));
+
+  const [salesRows, consumptionRows, expenseRows] = await Promise.all([
+    prisma.$queryRawUnsafe<Array<{ month: string; net_sales: unknown }>>(
+      `SELECT to_char(order_date, 'YYYY-MM') AS month,
+              COALESCE(SUM(total_amount - tax_total), 0) AS net_sales
+       FROM sales_orders
+       WHERE outlet_id = $1::uuid
+         AND status = 'Success'
+         AND order_date >= $2::date
+         AND order_date < $3::date
+       GROUP BY 1`,
+      outletId,
+      startDate,
+      endExclusive
+    ),
+    prisma.$queryRawUnsafe<Array<{ month: string; amount: unknown; cnt: number }>>(
+      `SELECT to_char(transaction_date, 'YYYY-MM') AS month,
+              COALESCE(SUM(amount), 0) AS amount,
+              COUNT(*)::int AS cnt
+       FROM daily_consumption_entries
+       WHERE outlet_id = $1::uuid
+         AND transaction_date >= $2::date
+         AND transaction_date < $3::date
+       GROUP BY 1`,
+      outletId,
+      startDate,
+      endExclusive
+    ),
+    prisma.$queryRawUnsafe<Array<{ month: string; amount: unknown; cnt: number }>>(
+      `SELECT to_char(expense_date, 'YYYY-MM') AS month,
+              COALESCE(SUM(amount), 0) AS amount,
+              COUNT(*)::int AS cnt
+       FROM operating_expense_entries
+       WHERE outlet_id = $1::uuid
+         AND expense_date >= $2::date
+         AND expense_date < $3::date
+       GROUP BY 1`,
+      outletId,
+      startDate,
+      endExclusive
+    ),
+  ]);
+
+  const salesMap = new Map(salesRows.map((r) => [r.month, Number(r.net_sales ?? 0)]));
+  const conMap = new Map(consumptionRows.map((r) => [r.month, { amount: Number(r.amount ?? 0), cnt: r.cnt }]));
+  const expMap = new Map(expenseRows.map((r) => [r.month, { amount: Number(r.amount ?? 0), cnt: r.cnt }]));
+
+  return monthKeys.map((mk) => {
+    const [y, m] = mk.split("-").map(Number);
+    const monthLabel = `${SHORT_MONTHS[m - 1]} ${String(y).slice(2)}`;
+    const netSales = Number((salesMap.get(mk) ?? 0).toFixed(2));
+    const con = conMap.get(mk);
+    const exp = expMap.get(mk);
+    const totalExpenses = Number(((con?.amount ?? 0) + (exp?.amount ?? 0)).toFixed(2));
+    const ebitda = Number((netSales - totalExpenses).toFixed(2));
+    const hasConsumptionData = (con?.cnt ?? 0) > 0;
+    const hasExpenseData = (exp?.cnt ?? 0) > 0;
+
+    return {
+      monthKey: mk,
+      monthLabel,
+      netSales,
+      totalExpenses,
+      ebitda,
+      ebitdaMargin: calculatePlLinePercent(ebitda, netSales),
+      hasConsumptionData,
+      hasExpenseData,
+      isComplete: hasConsumptionData && hasExpenseData,
+    };
+  });
+}

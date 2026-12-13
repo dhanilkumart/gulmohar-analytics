@@ -1,4 +1,4 @@
 export const restaurantConfig = {
-  name: "Ashirvad Gulmohar",
+  name: "Gulmohar Restaurant",
   outletCode: "KOZ-001",
 } as const;

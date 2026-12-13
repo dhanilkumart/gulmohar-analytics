@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/scope";
+import { recordActivity } from "@/lib/audit/activity-log";
 import { prisma } from "@/lib/db/client";
 import { Prisma } from "@prisma/client";
 
@@ -119,6 +120,15 @@ export async function POST(request: Request) {
         },
       });
 
+      await recordActivity(prisma, {
+        organizationId: user.organizationId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "CREATE",
+        module: "MASTER_DATA",
+        entityId: created.id,
+        afterData: { type: "wastage_reason", label: created.label, isActive: created.isActive },
+      });
       return NextResponse.json({ success: true, reason: created });
     } else {
       const existing = await prisma.breakageReason.findUnique({
@@ -144,6 +154,15 @@ export async function POST(request: Request) {
         },
       });
 
+      await recordActivity(prisma, {
+        organizationId: user.organizationId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "CREATE",
+        module: "MASTER_DATA",
+        entityId: created.id,
+        afterData: { type: "wastage_reason", label: created.label, isActive: created.isActive },
+      });
       return NextResponse.json({ success: true, reason: created });
     }
   } catch (err: any) {
@@ -212,6 +231,15 @@ export async function PUT(request: Request) {
         data,
       });
 
+      await recordActivity(prisma, {
+        organizationId: user.organizationId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "UPDATE",
+        module: "MASTER_DATA",
+        entityId: updated.id,
+        afterData: { type: "reason", label: updated.label, isActive: updated.isActive },
+      });
       return NextResponse.json({ success: true, reason: updated });
     } else {
       const existing = await prisma.breakageReason.findFirst({
@@ -253,6 +281,15 @@ export async function PUT(request: Request) {
         data,
       });
 
+      await recordActivity(prisma, {
+        organizationId: user.organizationId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "UPDATE",
+        module: "MASTER_DATA",
+        entityId: updated.id,
+        afterData: { type: "reason", label: updated.label, isActive: updated.isActive },
+      });
       return NextResponse.json({ success: true, reason: updated });
     }
   } catch (err: any) {

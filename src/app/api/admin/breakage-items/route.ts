@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/scope";
+import { recordActivity } from "@/lib/audit/activity-log";
 import { prisma } from "@/lib/db/client";
 import { Prisma } from "@prisma/client";
 
@@ -136,6 +137,16 @@ export async function POST(request: Request) {
       },
     });
 
+    await recordActivity(prisma, {
+      organizationId: user.organizationId,
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "CREATE",
+      module: "MASTER_DATA",
+      entityId: created.id,
+      afterData: { type: "breakage_item", code: created.code, name: created.name, isActive: created.isActive },
+    });
+
     return NextResponse.json({
       success: true,
       item: {
@@ -234,6 +245,17 @@ export async function PUT(request: Request) {
     const updated = await prisma.breakageItem.update({
       where: { id },
       data,
+    });
+
+    await recordActivity(prisma, {
+      organizationId: user.organizationId,
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "UPDATE",
+      module: "MASTER_DATA",
+      entityId: updated.id,
+      beforeData: { code: existing.code, name: existing.name, isActive: existing.isActive },
+      afterData: { code: updated.code, name: updated.name, isActive: updated.isActive },
     });
 
     return NextResponse.json({

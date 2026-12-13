@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { restaurantConfig } from "@/config/restaurant";
 import { getCurrentUser } from "@/lib/auth/scope";
+import { canManageMasterData, isOwnRecordRequired } from "@/lib/auth/permissions";
+import { recordActivity } from "@/lib/audit/activity-log";
 import { prisma } from "@/lib/db/client";
 import { getPurchasesConsumptionOverview, monthKeyToRange } from "@/lib/analytics/purchases-expenses";
 
@@ -10,7 +12,7 @@ async function requireAuthorizedUser() {
   if (!user) {
     return { errorResponse: NextResponse.json({ error: "Please sign in to continue." }, { status: 401 }) };
   }
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (!["admin", "manager", "operation_manager", "staff"].includes(user.role)) {
     return {
       errorResponse: NextResponse.json(
         { error: "Only administrators or managers can manage purchases and consumption." },
@@ -95,15 +97,30 @@ export async function POST(request: Request) {
     const action = String(body?.action ?? "");
 
     if (action === "create_category") {
+      if (!canManageMasterData(user!.role)) {
+        return NextResponse.json({ error: "Forbidden: Master data management requires Operation Manager or Admin." }, { status: 403 });
+      }
       const name = String(body.name ?? "").trim();
       if (!name) return NextResponse.json({ error: "Category name is required." }, { status: 400 });
       const created = await prisma.purchaseConsumptionCategory.create({
         data: { organizationId: user!.organizationId, name, isActive: true },
       });
+      await recordActivity(prisma, {
+        organizationId: user!.organizationId,
+        actorUserId: user!.id,
+        actorRole: user!.role,
+        action: "CREATE",
+        module: "MASTER_DATA",
+        entityId: created.id,
+        afterData: { name: created.name, isActive: created.isActive },
+      });
       return NextResponse.json({ success: true, category: created }, { status: 201 });
     }
 
     if (action === "update_category") {
+      if (!canManageMasterData(user!.role)) {
+        return NextResponse.json({ error: "Forbidden: Master data management requires Operation Manager or Admin." }, { status: 403 });
+      }
       const id = String(body.id ?? "");
       const existing = await prisma.purchaseConsumptionCategory.findFirst({
         where: { id, organizationId: user!.organizationId },
@@ -115,6 +132,16 @@ export async function POST(request: Request) {
           ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
           ...(body.isActive !== undefined ? { isActive: Boolean(body.isActive) } : {}),
         },
+      });
+      await recordActivity(prisma, {
+        organizationId: user!.organizationId,
+        actorUserId: user!.id,
+        actorRole: user!.role,
+        action: body.isActive !== undefined && body.name === undefined ? "STATUS_CHANGE" : "UPDATE",
+        module: "MASTER_DATA",
+        entityId: updated.id,
+        beforeData: { name: existing.name, isActive: existing.isActive },
+        afterData: { name: updated.name, isActive: updated.isActive },
       });
       return NextResponse.json({ success: true, category: updated });
     }
@@ -151,6 +178,16 @@ export async function POST(request: Request) {
         notes,
         user!.id
       );
+      await recordActivity(prisma, {
+        organizationId: user!.organizationId,
+        outletId: outlet.id,
+        actorUserId: user!.id,
+        actorRole: user!.role,
+        action: "CREATE",
+        module: action === "create_purchase" ? "PURCHASE" : "CONSUMPTION",
+        entityId: inserted[0].id,
+        afterData: { categoryId, transactionDate, amount, notes },
+      });
       return NextResponse.json({ success: true, id: inserted[0].id }, { status: 201 });
     }
 
@@ -168,6 +205,17 @@ export async function POST(request: Request) {
       }
 
       const table = action === "update_purchase" ? "daily_purchase_entries" : "daily_consumption_entries";
+      if (isOwnRecordRequired(user!.role)) {
+        const ownerRows = await prisma.$queryRawUnsafe<Array<{ recorded_by_id: string | null }>>(
+          `SELECT recorded_by_id::text FROM ${table} WHERE id = $1::uuid AND outlet_id = $2::uuid LIMIT 1`,
+          id,
+          outlet.id
+        );
+        if (ownerRows.length === 0) return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+        if (ownerRows[0].recorded_by_id !== user!.id) {
+          return NextResponse.json({ error: "Forbidden: Staff can only edit their own entries." }, { status: 403 });
+        }
+      }
       const updated = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
         `UPDATE ${table}
          SET amount = $1::numeric,
@@ -185,6 +233,16 @@ export async function POST(request: Request) {
         outlet.id
       );
       if (updated.length === 0) return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+      await recordActivity(prisma, {
+        organizationId: user!.organizationId,
+        outletId: outlet.id,
+        actorUserId: user!.id,
+        actorRole: user!.role,
+        action: "UPDATE",
+        module: action === "update_purchase" ? "PURCHASE" : "CONSUMPTION",
+        entityId: updated[0].id,
+        afterData: { amount, transactionDate, notes },
+      });
       return NextResponse.json({ success: true, id: updated[0].id });
     }
 
@@ -214,12 +272,32 @@ export async function DELETE(request: Request) {
     }
 
     const table = type === "purchase" ? "daily_purchase_entries" : "daily_consumption_entries";
+    if (isOwnRecordRequired(user!.role)) {
+      const ownerRows = await prisma.$queryRawUnsafe<Array<{ recorded_by_id: string | null }>>(
+        `SELECT recorded_by_id::text FROM ${table} WHERE id = $1::uuid AND outlet_id = $2::uuid LIMIT 1`,
+        id,
+        outlet.id
+      );
+      if (ownerRows.length === 0) return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+      if (ownerRows[0].recorded_by_id !== user!.id) {
+        return NextResponse.json({ error: "Forbidden: Staff can only delete their own entries." }, { status: 403 });
+      }
+    }
     const deleted = await prisma.$executeRawUnsafe(
       `DELETE FROM ${table} WHERE id = $1::uuid AND outlet_id = $2::uuid`,
       id,
       outlet.id
     );
     if (deleted === 0) return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+    await recordActivity(prisma, {
+      organizationId: user!.organizationId,
+      outletId: outlet.id,
+      actorUserId: user!.id,
+      actorRole: user!.role,
+      action: "DELETE",
+      module: type === "purchase" ? "PURCHASE" : "CONSUMPTION",
+      entityId: id,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to delete entry.";

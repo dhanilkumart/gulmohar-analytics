@@ -96,3 +96,10 @@ Before marking any UI task complete:
 ## Table Standards
 - **Sticky Column Headings**: All vertically scrollable tables must keep their `<TableHeader>` fixed at the top (`sticky top-0 z-10 bg-card`).
 - **Row Hover Color**: All data table rows must use the subtle light-blue hover background `hover:bg-[#f6fbff]`.
+
+## Standardized Right-Side Detail Sidebar (`DetailDrawer`)
+
+All informational and financial detail drawers use `DetailDrawer`, `DetailDrawerSummary`, and `DetailDrawerSection` from `src/components/ui/detail-drawer.tsx`:
+- **Width:** `w-full sm:w-[500px] sm:max-w-[500px]` (500px on desktop, full viewport width on mobile).
+- **Header:** Sticky header (`border-b border-border/70 px-6 py-5`) with `20px` semibold title, muted description, and a visible right-aligned circular `Close` button (`X` icon).
+- **Body:** Vertically scrollable (`flex-1 space-y-5 overflow-y-auto px-6 py-5 text-[13px]`), using `DetailDrawerSummary` (`bg-muted/30`) for primary values and `DetailDrawerSection` (`border-t border-border/60 pt-4`) for structured explanations.

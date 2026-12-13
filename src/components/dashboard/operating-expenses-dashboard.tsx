@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,13 +48,16 @@ interface ExpensesPayload {
 
 export function OperatingExpensesDashboard() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [groupFilter, setGroupFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [data, setData] = useState<ExpensesPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const [expDialog, setExpDialog] = useState<{ open: boolean; editing: ExpenseEntryRow | null }>({ open: false, editing: null });
-  const [expForm, setExpForm] = useState({ categoryId: "", expenseDate: new Date().toISOString().slice(0, 10), amount: "", description: "", referenceNo: "" });
+  const [expForm, setExpForm] = useState({ group: "STAFF_WELFARE" as "STAFF_WELFARE" | "ADMIN_EXPENSE", categoryId: "", expenseDate: new Date().toISOString().slice(0, 10), amount: "", description: "", referenceNo: "" });
+  const [expError, setExpError] = useState<string | null>(null);
+  const [deletingExp, setDeletingExp] = useState<ExpenseEntryRow | null>(null);
 
   const [catDialog, setCatDialog] = useState<{ open: boolean; editing: ExpenseCategoryRow | null }>({ open: false, editing: null });
   const [catName, setCatName] = useState("");
@@ -114,19 +118,96 @@ export function OperatingExpensesDashboard() {
           <div className="flex items-center gap-2">
             <Label htmlFor="exp-month">Month</Label>
             <Input id="exp-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-[170px]" />
-          </div>
+            <ConfirmDialog
+        open={Boolean(deletingExp)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingExp(null);
+        }}
+        title="Delete Expense Entry"
+        description={
+          deletingExp
+            ? `Delete ${deletingExp.categoryName} (₹${deletingExp.amount.toFixed(2)}) on ${deletingExp.expenseDate}?`
+            : "Delete this expense entry?"
+        }
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deletingExp) return;
+          setSaving(true);
+          try {
+            const res = await fetch(
+              `/api/dashboard/operating-expenses?id=${encodeURIComponent(deletingExp.id)}`,
+              { method: "DELETE" }
+            );
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.error || "Failed to delete expense.");
+            toast.success("Expense deleted.");
+            setDeletingExp(null);
+            await loadData();
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Unable to delete expense.");
+          } finally {
+            setSaving(false);
+          }
+        }}
+      />
+    </div>
+          <Select value={groupFilter} onValueChange={setGroupFilter}>
+            <SelectTrigger className="w-[180px]"><SelectValue placeholder="All Groups" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Groups</SelectItem>
+              <SelectItem value="STAFF_WELFARE">Staff Welfare</SelectItem>
+              <SelectItem value="ADMIN_EXPENSE">Admin Expenses</SelectItem>
+            </SelectContent>
+          </Select>
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
             <SelectTrigger className="w-[200px]"><SelectValue placeholder="All Categories" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Categories</SelectItem>
-              {data.categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              {data.categories
+                .filter((c) => groupFilter === "all" || ((c as { group?: string }).group ?? "ADMIN_EXPENSE") === groupFilter)
+                .map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
             </SelectContent>
           </Select>
-        </div>
+          <ConfirmDialog
+        open={Boolean(deletingExp)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingExp(null);
+        }}
+        title="Delete Expense Entry"
+        description={
+          deletingExp
+            ? `Delete ${deletingExp.categoryName} (₹${deletingExp.amount.toFixed(2)}) on ${deletingExp.expenseDate}?`
+            : "Delete this expense entry?"
+        }
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deletingExp) return;
+          setSaving(true);
+          try {
+            const res = await fetch(
+              `/api/dashboard/operating-expenses?id=${encodeURIComponent(deletingExp.id)}`,
+              { method: "DELETE" }
+            );
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.error || "Failed to delete expense.");
+            toast.success("Expense deleted.");
+            setDeletingExp(null);
+            await loadData();
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Unable to delete expense.");
+          } finally {
+            setSaving(false);
+          }
+        }}
+      />
+    </div>
         <Button
           onClick={() => {
+            const firstCat = activeCategories[0];
+            const initialGroup = (((firstCat as { group?: string } | undefined)?.group) === "STAFF_WELFARE" ? "STAFF_WELFARE" : "ADMIN_EXPENSE") as "STAFF_WELFARE" | "ADMIN_EXPENSE";
             setExpForm({
-              categoryId: activeCategories[0]?.id ?? "",
+              group: initialGroup,
+              categoryId: firstCat?.id ?? "",
               expenseDate: new Date().toISOString().slice(0, 10),
               amount: "",
               description: "",
@@ -137,7 +218,39 @@ export function OperatingExpensesDashboard() {
         >
           Add Expense
         </Button>
-      </div>
+        <ConfirmDialog
+        open={Boolean(deletingExp)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingExp(null);
+        }}
+        title="Delete Expense Entry"
+        description={
+          deletingExp
+            ? `Delete ${deletingExp.categoryName} (₹${deletingExp.amount.toFixed(2)}) on ${deletingExp.expenseDate}?`
+            : "Delete this expense entry?"
+        }
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deletingExp) return;
+          setSaving(true);
+          try {
+            const res = await fetch(
+              `/api/dashboard/operating-expenses?id=${encodeURIComponent(deletingExp.id)}`,
+              { method: "DELETE" }
+            );
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.error || "Failed to delete expense.");
+            toast.success("Expense deleted.");
+            setDeletingExp(null);
+            await loadData();
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Unable to delete expense.");
+          } finally {
+            setSaving(false);
+          }
+        }}
+      />
+    </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
@@ -158,7 +271,39 @@ export function OperatingExpensesDashboard() {
             <CardTitle className="text-2xl">{data.summary.categoryCount}</CardTitle>
           </CardHeader>
         </Card>
-      </div>
+        <ConfirmDialog
+        open={Boolean(deletingExp)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingExp(null);
+        }}
+        title="Delete Expense Entry"
+        description={
+          deletingExp
+            ? `Delete ${deletingExp.categoryName} (₹${deletingExp.amount.toFixed(2)}) on ${deletingExp.expenseDate}?`
+            : "Delete this expense entry?"
+        }
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deletingExp) return;
+          setSaving(true);
+          try {
+            const res = await fetch(
+              `/api/dashboard/operating-expenses?id=${encodeURIComponent(deletingExp.id)}`,
+              { method: "DELETE" }
+            );
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.error || "Failed to delete expense.");
+            toast.success("Expense deleted.");
+            setDeletingExp(null);
+            await loadData();
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Unable to delete expense.");
+          } finally {
+            setSaving(false);
+          }
+        }}
+      />
+    </div>
 
       <Tabs defaultValue="entries" className="space-y-4">
         <TabsList>
@@ -193,12 +338,16 @@ export function OperatingExpensesDashboard() {
                       <TableCell>₹{e.amount.toFixed(2)}</TableCell>
                       <TableCell>{e.description ?? "—"}</TableCell>
                       <TableCell>{e.referenceNo ?? "—"}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right space-x-2">
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => {
+                            const matchedCat = data.categories.find((c) => c.id === e.categoryId);
+                            const editGroup = (((matchedCat as { group?: string } | undefined)?.group) === "STAFF_WELFARE" ? "STAFF_WELFARE" : "ADMIN_EXPENSE") as "STAFF_WELFARE" | "ADMIN_EXPENSE";
+                            setExpError(null);
                             setExpForm({
+                              group: editGroup,
                               categoryId: e.categoryId,
                               expenseDate: e.expenseDate,
                               amount: String(e.amount),
@@ -209,6 +358,14 @@ export function OperatingExpensesDashboard() {
                           }}
                         >
                           Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={saving}
+                          onClick={() => setDeletingExp(e)}
+                        >
+                          Delete
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -284,7 +441,39 @@ export function OperatingExpensesDashboard() {
               <div>
                 <CardTitle>Operating Expense Categories</CardTitle>
                 <CardDescription>Deactivating a category preserves historical entries.</CardDescription>
-              </div>
+                <ConfirmDialog
+        open={Boolean(deletingExp)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingExp(null);
+        }}
+        title="Delete Expense Entry"
+        description={
+          deletingExp
+            ? `Delete ${deletingExp.categoryName} (₹${deletingExp.amount.toFixed(2)}) on ${deletingExp.expenseDate}?`
+            : "Delete this expense entry?"
+        }
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deletingExp) return;
+          setSaving(true);
+          try {
+            const res = await fetch(
+              `/api/dashboard/operating-expenses?id=${encodeURIComponent(deletingExp.id)}`,
+              { method: "DELETE" }
+            );
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.error || "Failed to delete expense.");
+            toast.success("Expense deleted.");
+            setDeletingExp(null);
+            await loadData();
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Unable to delete expense.");
+          } finally {
+            setSaving(false);
+          }
+        }}
+      />
+    </div>
               <Button onClick={() => { setCatName(""); setCatDialog({ open: true, editing: null }); }}>Add Category</Button>
             </CardHeader>
             <CardContent>
@@ -329,6 +518,20 @@ export function OperatingExpensesDashboard() {
         saving={saving}
         onCancel={() => setExpDialog({ open: false, editing: null })}
         onSubmit={async () => {
+          setExpError(null);
+          if (!expForm.categoryId) {
+            setExpError("Please select an expense category.");
+            return;
+          }
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(expForm.expenseDate)) {
+            setExpError("Please select a valid expense date.");
+            return;
+          }
+          const parsedAmount = Number(expForm.amount);
+          if (!expForm.amount.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+            setExpError("Amount must be a positive number greater than 0.");
+            return;
+          }
           const ok = await postAction(
             { action: expDialog.editing ? "update_expense" : "create_expense", id: expDialog.editing?.id, ...expForm },
             "Expense saved."
@@ -336,10 +539,30 @@ export function OperatingExpensesDashboard() {
           if (ok) setExpDialog({ open: false, editing: null });
         }}
       >
+        <FormField label="Expense Group" required>
+          <Select
+            value={expForm.group}
+            onValueChange={(v) => {
+              const nextGroup = v as "STAFF_WELFARE" | "ADMIN_EXPENSE";
+              const firstInGroup = activeCategories.find((c) => ((c as { group?: string }).group ?? "ADMIN_EXPENSE") === nextGroup);
+              setExpForm({ ...expForm, group: nextGroup, categoryId: firstInGroup?.id ?? "" });
+            }}
+          >
+            <SelectTrigger><SelectValue placeholder="Select group" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="STAFF_WELFARE">Staff Welfare</SelectItem>
+              <SelectItem value="ADMIN_EXPENSE">Admin Expenses</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
         <FormField label="Category" required>
           <Select value={expForm.categoryId} onValueChange={(v) => setExpForm({ ...expForm, categoryId: v })}>
             <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
-            <SelectContent>{activeCategories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+            <SelectContent>
+              {activeCategories
+                .filter((c) => ((c as { group?: string }).group ?? "ADMIN_EXPENSE") === expForm.group)
+                .map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
           </Select>
         </FormField>
         <div className="grid grid-cols-2 gap-3">
@@ -349,10 +572,45 @@ export function OperatingExpensesDashboard() {
           <FormField label="Amount (₹)" required>
             <Input type="number" min="0" step="0.01" value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })} />
           </FormField>
-        </div>
+          <ConfirmDialog
+        open={Boolean(deletingExp)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingExp(null);
+        }}
+        title="Delete Expense Entry"
+        description={
+          deletingExp
+            ? `Delete ${deletingExp.categoryName} (₹${deletingExp.amount.toFixed(2)}) on ${deletingExp.expenseDate}?`
+            : "Delete this expense entry?"
+        }
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deletingExp) return;
+          setSaving(true);
+          try {
+            const res = await fetch(
+              `/api/dashboard/operating-expenses?id=${encodeURIComponent(deletingExp.id)}`,
+              { method: "DELETE" }
+            );
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.error || "Failed to delete expense.");
+            toast.success("Expense deleted.");
+            setDeletingExp(null);
+            await loadData();
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Unable to delete expense.");
+          } finally {
+            setSaving(false);
+          }
+        }}
+      />
+    </div>
         <FormField label="Description / Notes (optional)">
           <Input value={expForm.description} onChange={(e) => setExpForm({ ...expForm, description: e.target.value })} />
         </FormField>
+        {expError && (
+          <p className="text-sm font-medium text-destructive">{expError}</p>
+        )}
         <FormField label="Reference / Invoice No. (optional)">
           <Input value={expForm.referenceNo} onChange={(e) => setExpForm({ ...expForm, referenceNo: e.target.value })} />
         </FormField>
@@ -378,6 +636,38 @@ export function OperatingExpensesDashboard() {
           <Input value={catName} onChange={(e) => setCatName(e.target.value)} />
         </FormField>
       </FormDialog>
+      <ConfirmDialog
+        open={Boolean(deletingExp)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingExp(null);
+        }}
+        title="Delete Expense Entry"
+        description={
+          deletingExp
+            ? `Delete ${deletingExp.categoryName} (₹${deletingExp.amount.toFixed(2)}) on ${deletingExp.expenseDate}?`
+            : "Delete this expense entry?"
+        }
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deletingExp) return;
+          setSaving(true);
+          try {
+            const res = await fetch(
+              `/api/dashboard/operating-expenses?id=${encodeURIComponent(deletingExp.id)}`,
+              { method: "DELETE" }
+            );
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.error || "Failed to delete expense.");
+            toast.success("Expense deleted.");
+            setDeletingExp(null);
+            await loadData();
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Unable to delete expense.");
+          } finally {
+            setSaving(false);
+          }
+        }}
+      />
     </div>
   );
 }

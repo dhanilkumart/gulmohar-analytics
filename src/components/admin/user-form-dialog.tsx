@@ -32,7 +32,7 @@ export interface UserManagementItem {
   id: string;
   username: string;
   displayName: string;
-  role: "ADMIN" | "MANAGER" | "OPERATOR";
+  role: "ADMIN" | "OPERATION_MANAGER" | "STAFF" | "MANAGER" | "OPERATOR";
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -90,7 +90,9 @@ function UserFormDialogInner({
   const [username, setUsername] = useState(() => editingUser?.username || "");
   const [displayName, setDisplayName] = useState(() => editingUser?.displayName || "");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"ADMIN" | "MANAGER" | "OPERATOR">(() => editingUser?.role || "OPERATOR");
+  const [role, setRole] = useState<"ADMIN" | "OPERATION_MANAGER" | "STAFF" | "MANAGER" | "OPERATOR">(
+    () => editingUser?.role || "STAFF"
+  );
   const [assignedOutletIds, setAssignedOutletIds] = useState<string[]>(() => {
     if (editingUser) return editingUser.outletAssignments.map((oa) => oa.outletId);
     return availableOutlets[0]?.id ? [availableOutlets[0].id] : [];
@@ -138,8 +140,8 @@ function UserFormDialogInner({
       return;
     }
 
-    if (role === "OPERATOR" && assignedOutletIds.length === 0) {
-      toast.error("Operator accounts must be assigned to at least one outlet.");
+    if ((role === "STAFF" || role === "OPERATION_MANAGER" || role === "OPERATOR") && assignedOutletIds.length === 0) {
+      toast.error("Operational accounts must be assigned to at least one outlet.");
       return;
     }
 
@@ -187,13 +189,13 @@ function UserFormDialogInner({
   };
 
   // Role options allowed:
-  // Admin can choose ADMIN, MANAGER, OPERATOR.
+  // Admin can choose ADMIN, OPERATION_MANAGER, STAFF.
   // Manager can ONLY choose/edit OPERATOR.
   const allowedRoles =
     currentUserRole === "admin"
       ? [
-          { value: "OPERATOR", label: "Operator (Floor / Kitchen staff)" },
-          { value: "MANAGER", label: "Manager (CEO / Executive)" },
+          { value: "STAFF", label: "Staff (Operational Entry)" },
+          { value: "OPERATION_MANAGER", label: "Operation Manager (Operations & Master Data)" },
           { value: "ADMIN", label: "Administrator (Full System Access)" },
         ]
       : [{ value: "OPERATOR", label: "Operator (Floor / Kitchen staff)" }];
@@ -251,7 +253,9 @@ function UserFormDialogInner({
             <FieldLabel htmlFor="role">Role *</FieldLabel>
             <Select
               value={role}
-              onValueChange={(val) => setRole(val as "ADMIN" | "MANAGER" | "OPERATOR")}
+              onValueChange={(val) =>
+                setRole(val as "ADMIN" | "OPERATION_MANAGER" | "STAFF" | "MANAGER" | "OPERATOR")
+              }
               disabled={currentUserRole === "manager"}
             >
               <SelectTrigger id="role">
@@ -276,7 +280,10 @@ function UserFormDialogInner({
           <div className="space-y-2 border-t pt-3">
             <div className="flex items-center justify-between">
               <label className="text-sm font-semibold text-foreground">
-                Assigned Outlets {role === "OPERATOR" ? "*" : "(Optional)"}
+                Assigned Outlets{" "}
+                {role === "OPERATOR" || role === "OPERATION_MANAGER" || role === "STAFF"
+                  ? "*"
+                  : "(Optional)"}
               </label>
               <span className="text-xs text-muted-foreground">
                 {assignedOutletIds.length} selected
@@ -284,9 +291,9 @@ function UserFormDialogInner({
             </div>
 
             <p className="text-xs text-muted-foreground">
-              {role === "OPERATOR"
-                ? "Operators require at least one outlet to access their floor terminal."
-                : "Managers and Admins operate organization-wide by default."}
+              {role === "OPERATOR" || role === "OPERATION_MANAGER" || role === "STAFF"
+                ? "Operational accounts require at least one assigned outlet."
+                : "Admins operate organization-wide by default."}
             </p>
 
             <div className="grid grid-cols-1 gap-2 max-h-36 overflow-y-auto rounded-lg border p-2 bg-muted/20">

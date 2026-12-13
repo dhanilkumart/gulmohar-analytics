@@ -198,7 +198,7 @@ export async function getOperatingExpensesOverview(
         expenseDate: { gte: start, lt: endExclusive },
       },
       include: {
-        category: { select: { id: true, name: true, isActive: true } },
+        category: { select: { id: true, name: true, group: true, isActive: true } },
         recordedBy: { select: { displayName: true, username: true } },
         updatedBy: { select: { displayName: true, username: true } },
       },
@@ -242,6 +242,7 @@ export async function getOperatingExpensesOverview(
     categories: categories.map((c) => ({
       id: c.id,
       name: c.name,
+      group: c.group,
       isActive: c.isActive,
     })),
     byCategory: [...byCategoryMap.values()].sort((a, b) => b.amount - a.amount),
@@ -249,6 +250,7 @@ export async function getOperatingExpensesOverview(
       id: e.id,
       categoryId: e.categoryId,
       categoryName: e.category.name,
+      categoryGroup: e.category.group,
       categoryActive: e.category.isActive,
       expenseDate: e.expenseDate.toISOString().slice(0, 10),
       amount: Number(e.amount),

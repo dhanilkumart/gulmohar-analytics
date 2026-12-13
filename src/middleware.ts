@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { unsealSession, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { canAccessDashboardRoute, canManageMasterData } from "@/lib/auth/permissions";
 
 // Public paths that do not require an active session
 const PUBLIC_PATHS = [
@@ -76,6 +77,25 @@ export async function middleware(request: NextRequest) {
         return NextResponse.json({ error: "Forbidden: Admin privileges required" }, { status: 403 });
       }
       return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+    return NextResponse.next();
+  }
+
+  // Operation Manager & Staff routing:
+  const roleStr = role as string;
+  if (roleStr === "operation_manager" || roleStr === "staff") {
+    if (pathname === "/") {
+      return NextResponse.redirect(new URL("/dashboard/purchases-consumption", request.url));
+    }
+    if (pathname.startsWith("/api/admin")) {
+      const allowedAdminPrefixes = ["/api/admin/wastage-items", "/api/admin/breakage-items", "/api/admin/reasons"];
+      if (canManageMasterData(role) && allowedAdminPrefixes.some((p) => pathname.startsWith(p))) {
+        return NextResponse.next();
+      }
+      return NextResponse.json({ error: "Forbidden: Insufficient privileges" }, { status: 403 });
+    }
+    if (pathname.startsWith("/dashboard") && !canAccessDashboardRoute(role, pathname)) {
+      return NextResponse.redirect(new URL("/dashboard/purchases-consumption", request.url));
     }
     return NextResponse.next();
   }

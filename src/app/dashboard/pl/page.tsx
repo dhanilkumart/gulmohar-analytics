@@ -1,26 +1,48 @@
-import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth/scope";
 import { PageContainer } from "@/components/layout/page-container";
-import { PlDashboard } from "@/components/dashboard/pl-dashboard";
+import { PlSummaryCards } from "@/components/dashboard/pl-summary-cards";
+import { MonthlyPlStatement } from "@/components/dashboard/monthly-pl-statement";
+import { Badge } from "@/components/ui/badge";
+import { getRestaurantContext } from "@/lib/context/restaurant-context";
+import { parseGlobalRangeParams, type RawSearchParams } from "@/lib/date-range-params";
+import { getMonthlyPlReport } from "@/lib/analytics/pl";
 
-export const metadata = {
-  title: "P&L Overview | Gulmohar Restaurant",
-  description: "Monthly Profit & Loss overview using Net Sales, Actual Consumption, and Operating Expenses.",
-};
-
-export default async function PlPage() {
-  const user = await requireUser();
-  if (user.role !== "admin" && user.role !== "manager") {
-    redirect("/dashboard/wastage");
-  }
+export default async function PlPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
+  const params = await searchParams;
+  const { range } = parseGlobalRangeParams(params);
+  const scope = await getRestaurantContext();
+  const plReport = await getMonthlyPlReport(range, scope);
 
   return (
     <PageContainer
-      title="P&L / Financial Overview"
-      description="Monthly Net Sales (excluding GST), Actual Consumption, Gross Profit, Operating Expenses, and Estimated Operating Result."
+      title="Profit & Loss"
+      description="View your monthly financial performance and expense breakdown."
     >
-      <PlDashboard />
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
+            Profit &amp; Loss Overview
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {!plReport.hasConsumptionData && (
+              <Badge variant="outline" className="text-xs text-muted-foreground">
+                No consumption entries in period
+              </Badge>
+            )}
+            {!plReport.hasExpenseData && (
+              <Badge variant="outline" className="text-xs text-muted-foreground">
+                No manual expense entries in period
+              </Badge>
+            )}
+          </div>
+        </div>
+        <PlSummaryCards data={plReport} />
+      </section>
+
+      <MonthlyPlStatement data={plReport} />
     </PageContainer>
   );
 }
-
