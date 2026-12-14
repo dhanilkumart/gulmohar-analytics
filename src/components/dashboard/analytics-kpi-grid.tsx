@@ -135,8 +135,6 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         data.paxRecordedOrders < data.netOrders
           ? [`${num(data.netOrders - data.paxRecordedOrders)} successful orders have no guest count (noOfPersons) recorded.`]
           : [],
-      sparkline: data.sparklines.totalPax,
-      chartType: "bar",
       valueType: "orders",
     },
     {
@@ -171,8 +169,6 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
           : data.paxRecordedOrders < data.netOrders
             ? [`${num(data.netOrders - data.paxRecordedOrders)} orders lack guest counts, so APC reflects partial pax coverage.`]
             : [],
-      sparkline: data.sparklines.apc,
-      chartType: "line",
       valueType: "currency",
     },
     {
@@ -193,8 +189,6 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         { label: "Average Order Value", value: data.aov !== null ? inr(data.aov) : "—" },
       ],
       missingInputs: data.netOrders === 0 ? ["No successful orders recorded in this period."] : [],
-      sparkline: data.sparklines.aov,
-      chartType: "line",
       valueType: "currency",
     },
     {
@@ -336,9 +330,12 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {kpis.map((kpi) => (
-          <div key={kpi.id} className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-12">
+        {kpis.slice(0, 5).map((kpi, idx) => (
+          <div
+            key={kpi.id}
+            className={`flex flex-col gap-1.5 ${idx < 2 ? "xl:col-span-3" : "xl:col-span-2"}`}
+          >
             <MetricCard
               label={kpi.label}
               value={kpi.value}
@@ -352,6 +349,47 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
                     valueType={kpi.valueType ?? "currency"}
                     className="h-10 w-full"
                     confineTooltip
+                  />
+                ) : undefined
+              }
+            />
+            <div className="flex items-center justify-between gap-2 px-1 text-xs">
+              {kpi.status !== "Complete" ? (
+                <div className="flex min-w-0 items-center gap-1.5" title={kpi.statusNote}>
+                  <Badge variant={STATUS_BADGE_VARIANT[kpi.status]} className="shrink-0 px-1.5 py-0 text-[10px]">
+                    {kpi.status}
+                  </Badge>
+                </div>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedId(kpi.id)}
+                className="text-primary hover:underline inline-flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                View details
+                <ChevronRight className="h-3 w-3" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {kpis.slice(5).map((kpi) => (
+          <div key={kpi.id} className="flex flex-col gap-1.5">
+            <MetricCard
+              label={kpi.label}
+              value={kpi.value}
+              gradient={kpi.gradient}
+              rightSlot={
+                kpi.sparkline && kpi.sparkline.length > 0 ? (
+                  <KpiMiniChart
+                    data={kpi.sparkline}
+                    type={kpi.chartType ?? "area-line"}
+                    label={kpi.label}
+                    valueType={kpi.valueType ?? "currency"}
                   />
                 ) : undefined
               }
