@@ -1,4 +1,5 @@
 import { getDashboardSalesScope } from "@/lib/auth/dashboard-sales-scope";
+import { buildAnalyticsCacheKey, getOrSetAnalyticsCache } from "@/lib/cache/analytics-cache";
 import type { SalesScope } from "@/lib/data/sales";
 import { BadgePercent, ReceiptText } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -39,27 +40,49 @@ import {
  * — see the data-contract mapping in the integration report.
  */
 async function getSalesPageData(range: DateRange, scope: SalesScope) {
-  // Batch queries in controlled stages to stay within Prisma's connection_limit=5 pool
-  const [salesSummary, orderHealth, salesTrend, ordersTrend] = await Promise.all([
-    getSalesSummary(range, scope),
-    getOrderHealth(range, scope),
-    getSalesTrend(range, undefined, scope),
-    getOrdersTrend(range, undefined, scope),
-  ]);
-  const [hourlySales, byOrderType, byPaymentMethod, productProfitability] = await Promise.all([
-    getHourlySales(range, scope),
-    getSalesByOrderType(range, scope),
-    getSalesByPaymentMethod(range, scope),
-    getProductProfitability(range, scope),
-  ]);
-  const [categories, itemRankings, kpiTrends, unmappedItems] = await Promise.all([
-    getCategoriesFromDatabase(scope),
-    getItemSalesRanking(range, scope),
-    getDailySalesKpiTrends(range, scope),
-    getUnmappedSalesItems(range, scope),
-  ]);
+  const cacheKey = buildAnalyticsCacheKey({
+    domain: "sales",
+    organizationId: scope.organizationId ?? "default",
+    outletId: scope.outletId,
+    from: range.from,
+    to: range.to,
+  });
+  return getOrSetAnalyticsCache(cacheKey, async () => {
+    // Batch queries in controlled stages to stay within Prisma's connection_limit=5 pool
+    const [salesSummary, orderHealth, salesTrend, ordersTrend] = await Promise.all([
+      getSalesSummary(range, scope),
+      getOrderHealth(range, scope),
+      getSalesTrend(range, undefined, scope),
+      getOrdersTrend(range, undefined, scope),
+    ]);
+    const [hourlySales, byOrderType, byPaymentMethod, productProfitability] = await Promise.all([
+      getHourlySales(range, scope),
+      getSalesByOrderType(range, scope),
+      getSalesByPaymentMethod(range, scope),
+      getProductProfitability(range, scope),
+    ]);
+    const [categories, itemRankings, kpiTrends, unmappedItems] = await Promise.all([
+      getCategoriesFromDatabase(scope),
+      getItemSalesRanking(range, scope),
+      getDailySalesKpiTrends(range, scope),
+      getUnmappedSalesItems(range, scope),
+    ]);
 
-  return { salesSummary, orderHealth, salesTrend, ordersTrend, hourlySales, byOrderType, byPaymentMethod, productProfitability, categories, itemRankings, kpiTrends, unmappedItems };
+    return {
+      salesSummary,
+      orderHealth,
+      salesTrend,
+      ordersTrend,
+      hourlySales,
+      byOrderType,
+      byPaymentMethod,
+      productProfitability,
+      categories,
+      itemRankings,
+      kpiTrends,
+      unmappedItems,
+    };
+  });
 }
 
 function buildSalesKpiComparisons(

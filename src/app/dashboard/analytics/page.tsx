@@ -7,6 +7,7 @@ import { DailySalesPurchaseConsumptionSection } from "@/components/dashboard/dai
 import { WastageAnalyticsSection } from "@/components/dashboard/wastage-analytics-section";
 import { Tier5PlSection } from "@/components/dashboard/tier5-pl-section";
 import { getDashboardSalesScope } from "@/lib/auth/dashboard-sales-scope";
+import { buildAnalyticsCacheKey, getOrSetAnalyticsCache } from "@/lib/cache/analytics-cache";
 import { parseGlobalRangeParams, type RawSearchParams } from "@/lib/date-range-params";
 import { getAnalyticsKpiDashboardData, getTier2SalesAnalysisData } from "@/lib/analytics/analytics-kpis";
 import { getItemPerformance } from "@/lib/analytics/item-performance";
@@ -23,19 +24,30 @@ export default async function AnalyticsPage({
   const { range } = parseGlobalRangeParams(params);
   const scope = await getDashboardSalesScope();
   // Batch analytics queries in controlled stages to stay within Prisma's connection_limit=5 pool
-  const [data, tier2] = await Promise.all([
-    getAnalyticsKpiDashboardData(range, scope),
-    getTier2SalesAnalysisData(range, scope),
-  ]);
-  const [tier3, dailyTable] = await Promise.all([
-    getItemPerformance(range, scope),
-    getDailySalesPurchaseConsumption(range, scope),
-  ]);
-  const [wastageAnalytics, plReport, trendPoints] = await Promise.all([
-    getWastageAnalytics(range, scope),
-    getMonthlyPlReport(range, scope),
-    getProfitabilityTrend(6, scope, range.to),
-  ]);
+  const cacheKey = buildAnalyticsCacheKey({
+    domain: "analytics",
+    organizationId: scope.organizationId ?? "default",
+    outletId: scope.outletId,
+    from: range.from,
+    to: range.to,
+  });
+  const [data, tier2, tier3, dailyTable, wastageAnalytics, plReport, trendPoints] =
+    await getOrSetAnalyticsCache(cacheKey, async () => {
+      const [d, t2] = await Promise.all([
+        getAnalyticsKpiDashboardData(range, scope),
+        getTier2SalesAnalysisData(range, scope),
+      ]);
+      const [t3, dt] = await Promise.all([
+        getItemPerformance(range, scope),
+        getDailySalesPurchaseConsumption(range, scope),
+      ]);
+      const [wa, pl, tp] = await Promise.all([
+        getWastageAnalytics(range, scope),
+        getMonthlyPlReport(range, scope),
+        getProfitabilityTrend(6, scope, range.to),
+      ]);
+      return [d, t2, t3, dt, wa, pl, tp] as const;
+    });
 
   return (
     <PageContainer

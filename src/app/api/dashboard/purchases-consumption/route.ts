@@ -4,6 +4,7 @@ import { restaurantConfig } from "@/config/restaurant";
 import { getCurrentUser } from "@/lib/auth/scope";
 import { canManageMasterData, isOwnRecordRequired } from "@/lib/auth/permissions";
 import { recordActivity } from "@/lib/audit/activity-log";
+import { invalidateAnalyticsCache } from "@/lib/cache/analytics-cache";
 import { prisma } from "@/lib/db/client";
 import { getPurchasesConsumptionOverview, monthKeyToRange } from "@/lib/analytics/purchases-expenses";
 
@@ -188,6 +189,7 @@ export async function POST(request: Request) {
         entityId: inserted[0].id,
         afterData: { categoryId, transactionDate, amount, notes },
       });
+      invalidateAnalyticsCache(user!.organizationId, "analytics");
       return NextResponse.json({ success: true, id: inserted[0].id }, { status: 201 });
     }
 
@@ -243,6 +245,7 @@ export async function POST(request: Request) {
         entityId: updated[0].id,
         afterData: { amount, transactionDate, notes },
       });
+      invalidateAnalyticsCache(user!.organizationId, "analytics");
       return NextResponse.json({ success: true, id: updated[0].id });
     }
 
@@ -298,6 +301,7 @@ export async function DELETE(request: Request) {
       module: type === "purchase" ? "PURCHASE" : "CONSUMPTION",
       entityId: id,
     });
+    invalidateAnalyticsCache(user!.organizationId, "analytics");
     return NextResponse.json({ success: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to delete entry.";

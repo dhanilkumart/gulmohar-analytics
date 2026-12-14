@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { invalidateAnalyticsCache } from "@/lib/cache/analytics-cache";
 import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth/scope";
 import { restaurantConfig } from "@/config/restaurant";
@@ -235,6 +236,7 @@ export async function POST(request: Request) {
         notes: body.notes ? String(body.notes) : null,
         recordedById: user!.id,
       });
+      invalidateAnalyticsCache(user!.organizationId);
       return NextResponse.json({ success: true, costRecord: created }, { status: 201 });
     }
 

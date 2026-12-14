@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/scope";
 import { isOwnRecordRequired } from "@/lib/auth/permissions";
 import { recordActivity } from "@/lib/audit/activity-log";
+import { invalidateAnalyticsCache } from "@/lib/cache/analytics-cache";
 import { prisma } from "@/lib/db/client";
 import { Prisma } from "@prisma/client";
 
@@ -201,6 +202,7 @@ export async function POST(request: Request) {
         afterData: { wastageItemId: wItemId, date: dateStr, session: sessionVal, entryUnit: entryUnitVal, wastedQuantity: qty },
       });
 
+      invalidateAnalyticsCache(user!.organizationId, "analytics");
       return NextResponse.json({ success: true, id: created.id }, { status: 201 });
     }
 

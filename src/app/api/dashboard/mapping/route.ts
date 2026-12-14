@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/scope";
 import { canManageMasterData } from "@/lib/auth/permissions";
 import { restaurantConfig } from "@/config/restaurant";
 import { recordActivity } from "@/lib/audit/activity-log";
+import { invalidateAnalyticsCache } from "@/lib/cache/analytics-cache";
 import { reprocessHistoricalSalesItems } from "@/lib/mapping/reprocess-sales-items";
 
 export type MappingStatus = "UNMAPPED" | "COST_MISSING" | "COMPLETE";
@@ -473,6 +474,8 @@ export async function POST(request: Request) {
       reprocessError = reErr instanceof Error ? reErr.message : "Reprocessing failed";
       reprocessResult.failedCount = 1;
     }
+
+    invalidateAnalyticsCache(user!.organizationId);
 
     return NextResponse.json({
       success: true,

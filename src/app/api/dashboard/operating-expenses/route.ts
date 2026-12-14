@@ -4,6 +4,7 @@ import { restaurantConfig } from "@/config/restaurant";
 import { getCurrentUser } from "@/lib/auth/scope";
 import { canManageMasterData, isOwnRecordRequired } from "@/lib/auth/permissions";
 import { recordActivity } from "@/lib/audit/activity-log";
+import { invalidateAnalyticsCache } from "@/lib/cache/analytics-cache";
 import { prisma } from "@/lib/db/client";
 import { getOperatingExpensesOverview } from "@/lib/analytics/purchases-expenses";
 
@@ -147,6 +148,7 @@ export async function POST(request: Request) {
             expenseDate: created.expenseDate.toISOString().slice(0, 10),
           },
         });
+        invalidateAnalyticsCache(user!.organizationId, "analytics");
         return NextResponse.json({ success: true, expense: created }, { status: 201 });
       } else {
         const id = String(body.id ?? "");
@@ -185,6 +187,7 @@ export async function POST(request: Request) {
             expenseDate: updated.expenseDate.toISOString().slice(0, 10),
           },
         });
+        invalidateAnalyticsCache(user!.organizationId, "analytics");
         return NextResponse.json({ success: true, expense: updated });
       }
     }
@@ -236,6 +239,7 @@ export async function DELETE(request: Request) {
       module: "EXPENSE",
       entityId: existing.id,
     });
+    invalidateAnalyticsCache(user!.organizationId, "analytics");
     return NextResponse.json({ success: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to delete expense entry.";
