@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/scope";
+import { canAccessDashboardRoute } from "@/lib/auth/permissions";
 import { PageContainer } from "@/components/layout/page-container";
 import { OperatingExpensesDashboard } from "@/components/dashboard/operating-expenses-dashboard";
 
@@ -10,7 +11,7 @@ export const metadata = {
 
 export default async function OperatingExpensesPage() {
   const user = await requireUser();
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (!canAccessDashboardRoute(user.role, "/dashboard/operating-expenses")) {
     redirect("/dashboard/wastage");
   }
 
