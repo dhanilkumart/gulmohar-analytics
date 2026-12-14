@@ -22,6 +22,7 @@ export interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  hidden?: boolean;
 }
 
 export interface NavGroup {
@@ -40,7 +41,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Main",
     items: [
       { label: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
-      { label: "Executive Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { label: "Executive Dashboard", href: "/dashboard", icon: LayoutDashboard, hidden: true },
       { label: "Sales Analytics", href: "/dashboard/sales", icon: TrendingUp },
       { label: "Orders", href: "/orders", icon: ReceiptText },
       { label: "Profitability", href: "/dashboard/profitability", icon: HandCoins },
@@ -53,14 +54,14 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Purchases & Consumption", href: "/dashboard/purchases-consumption", icon: ShoppingBag },
       { label: "Operating Expenses", href: "/dashboard/operating-expenses", icon: Wallet },
       { label: "Wastage & Preparation", href: "/dashboard/wastage", icon: Trash2 },
-      { label: "Manpower", href: "/dashboard/manpower", icon: Users },
+      { label: "Manpower", href: "/dashboard/manpower", icon: Users, hidden: true },
       { label: "Breakage", href: "/dashboard/breakage", icon: GaugeCircle },
       { label: "Activity Log", href: "/dashboard/activity-logs", icon: History },
     ],
   },
   {
     label: "Reports",
-    items: [{ label: "Reports", href: "/dashboard/reports", icon: FileBarChart2 }],
+    items: [{ label: "Reports", href: "/dashboard/reports", icon: FileBarChart2, hidden: true }],
   },
   {
     label: "Administration",

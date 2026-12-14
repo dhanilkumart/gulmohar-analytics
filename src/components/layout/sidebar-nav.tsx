@@ -37,7 +37,7 @@ export function SidebarNav({
     if (role === "admin" || role === "manager") return group;
 
     if (role === "operation_manager" || role === "staff") {
-      const items = group.items.filter((item) => canAccessDashboardRoute(role, item.href));
+      const items = group.items.filter((item) => !item.hidden && canAccessDashboardRoute(role, item.href));
       return items.length > 0 ? { ...group, items } : null;
     }
 
