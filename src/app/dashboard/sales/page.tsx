@@ -39,21 +39,25 @@ import {
  * — see the data-contract mapping in the integration report.
  */
 async function getSalesPageData(range: DateRange, scope: SalesScope) {
-  const [salesSummary, orderHealth, salesTrend, ordersTrend, hourlySales, byOrderType, byPaymentMethod, productProfitability, categories, itemRankings, kpiTrends, unmappedItems] =
-    await Promise.all([
-      getSalesSummary(range, scope),
-      getOrderHealth(range, scope),
-      getSalesTrend(range, undefined, scope),
-      getOrdersTrend(range, undefined, scope),
-      getHourlySales(range, scope),
-      getSalesByOrderType(range, scope),
-      getSalesByPaymentMethod(range, scope),
-      getProductProfitability(range, scope),
-      getCategoriesFromDatabase(scope),
-      getItemSalesRanking(range, scope),
-      getDailySalesKpiTrends(range, scope),
-      getUnmappedSalesItems(range, scope),
-    ]);
+  // Batch queries in controlled stages to stay within Prisma's connection_limit=5 pool
+  const [salesSummary, orderHealth, salesTrend, ordersTrend] = await Promise.all([
+    getSalesSummary(range, scope),
+    getOrderHealth(range, scope),
+    getSalesTrend(range, undefined, scope),
+    getOrdersTrend(range, undefined, scope),
+  ]);
+  const [hourlySales, byOrderType, byPaymentMethod, productProfitability] = await Promise.all([
+    getHourlySales(range, scope),
+    getSalesByOrderType(range, scope),
+    getSalesByPaymentMethod(range, scope),
+    getProductProfitability(range, scope),
+  ]);
+  const [categories, itemRankings, kpiTrends, unmappedItems] = await Promise.all([
+    getCategoriesFromDatabase(scope),
+    getItemSalesRanking(range, scope),
+    getDailySalesKpiTrends(range, scope),
+    getUnmappedSalesItems(range, scope),
+  ]);
 
   return { salesSummary, orderHealth, salesTrend, ordersTrend, hourlySales, byOrderType, byPaymentMethod, productProfitability, categories, itemRankings, kpiTrends, unmappedItems };
 }

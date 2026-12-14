@@ -4,7 +4,8 @@ import { useEffect, useState, useCallback } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { SectionHeader, StatusBadge } from "@/components/dashboard/ui-kit";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/dashboard/ui-kit";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
 import { RecordActions } from "@/components/dashboard/record-actions";
 import { RecordDetailDialog } from "@/components/dashboard/record-detail-dialog";
@@ -132,6 +133,7 @@ export function WastageRecordsSection({
     {
       key: "quantity",
       header: "Quantity",
+      align: "right",
       cell: (r) => {
         const converted = toDisplayWastageQuantity(r.wastedQuantity, r.unit);
         return <span className="font-semibold text-foreground">{num(converted.quantity)}</span>;
@@ -150,6 +152,7 @@ export function WastageRecordsSection({
     {
       key: "actions",
       header: "Actions",
+      align: "right",
       cell: (r) => (
         <RecordActions
           label={r.itemName}
@@ -165,11 +168,16 @@ export function WastageRecordsSection({
   ];
 
   return (
-    <div className="space-y-4 pt-4">
-      <SectionHeader
-        title="Wastage Register"
-        description="Daily register grouped by date & session, or consolidated item-wise totals."
-        action={
+    <>
+    <Card className="rounded-2xl border-border/70 bg-card shadow-sm">
+      <CardHeader>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Wastage Register</CardTitle>
+            <CardDescription>
+              Daily register grouped by date & session, or consolidated item-wise totals.
+            </CardDescription>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-md border border-border bg-card p-0.5 text-xs">
               <button
@@ -212,8 +220,9 @@ export function WastageRecordsSection({
               <Plus className="mr-1.5 h-4 w-4" /> Record Wastage
             </Button>
           </div>
-        }
-      />
+        </div>
+      </CardHeader>
+      <CardContent>
 
       {viewMode === "daily" ? (
         <DataTable
@@ -252,6 +261,7 @@ export function WastageRecordsSection({
             {
               key: "totalQuantity",
               header: "Total Quantity",
+              align: "right",
               cell: (row) => <span className="font-semibold text-foreground">{num(row.totalQuantity)}</span>,
               sortValue: (row) => row.totalQuantity,
             },
@@ -267,6 +277,8 @@ export function WastageRecordsSection({
           emptyMessage="No consolidated wastage records for this period."
         />
       )}
+      </CardContent>
+    </Card>
 
       <WastageFormDialog
         open={formOpen}
@@ -308,6 +320,6 @@ export function WastageRecordsSection({
           onConfirm={handleDelete}
         />
       )}
-    </div>
+    </>
   );
 }
