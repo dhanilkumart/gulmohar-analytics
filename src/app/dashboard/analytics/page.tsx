@@ -22,11 +22,16 @@ export default async function AnalyticsPage({
   const params = await searchParams;
   const { range } = parseGlobalRangeParams(params);
   const scope = await getDashboardSalesScope();
-  const [data, tier2, tier3, dailyTable, wastageAnalytics, plReport, trendPoints] = await Promise.all([
+  // Batch analytics queries in controlled stages to stay within Prisma's connection_limit=5 pool
+  const [data, tier2] = await Promise.all([
     getAnalyticsKpiDashboardData(range, scope),
     getTier2SalesAnalysisData(range, scope),
+  ]);
+  const [tier3, dailyTable] = await Promise.all([
     getItemPerformance(range, scope),
     getDailySalesPurchaseConsumption(range, scope),
+  ]);
+  const [wastageAnalytics, plReport, trendPoints] = await Promise.all([
     getWastageAnalytics(range, scope),
     getMonthlyPlReport(range, scope),
     getProfitabilityTrend(6, scope, range.to),
