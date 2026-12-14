@@ -34,7 +34,10 @@ export function SidebarNav({
 
   // Filter groups according to role
   const visibleGroups = NAV_GROUPS.map((group) => {
-    if (role === "admin" || role === "manager") return group;
+    if (role === "admin" || role === "manager") {
+      const items = group.items.filter((item) => !item.hidden);
+      return items.length > 0 ? { ...group, items } : null;
+    }
 
     if (role === "operation_manager" || role === "staff") {
       const items = group.items.filter((item) => !item.hidden && canAccessDashboardRoute(role, item.href));
