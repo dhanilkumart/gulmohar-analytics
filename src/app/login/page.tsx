@@ -37,7 +37,7 @@ export default function LoginPage() {
       }
 
       // Successful login -> Redirect
-      const destination = returnUrl || data.redirectUrl || "/dashboard";
+      const destination = returnUrl || data.redirectUrl || "/dashboard/analytics";
       router.push(destination);
       router.refresh();
     } catch (err) {

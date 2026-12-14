@@ -67,7 +67,7 @@ export async function middleware(request: NextRequest) {
   // Manager (CEO) has organization-wide access identical to Admin except outlet management
   if (role === "manager") {
     if (pathname === "/") {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+      return NextResponse.redirect(new URL("/dashboard/analytics", request.url));
     }
     if (pathname.startsWith("/operator")) {
       return NextResponse.next();
@@ -76,7 +76,7 @@ export async function middleware(request: NextRequest) {
       if (pathname.startsWith("/api/")) {
         return NextResponse.json({ error: "Forbidden: Admin privileges required" }, { status: 403 });
       }
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+      return NextResponse.redirect(new URL("/dashboard/analytics", request.url));
     }
     return NextResponse.next();
   }
@@ -104,7 +104,7 @@ export async function middleware(request: NextRequest) {
   // Admin has full access to all modules
   if (role === "admin") {
     if (pathname === "/") {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+      return NextResponse.redirect(new URL("/dashboard/analytics", request.url));
     }
     return NextResponse.next();
   }
