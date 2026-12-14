@@ -362,7 +362,6 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
                   <Badge variant={STATUS_BADGE_VARIANT[kpi.status]} className="shrink-0 px-1.5 py-0 text-[10px]">
                     {kpi.status}
                   </Badge>
-                  <span className="text-muted-foreground truncate">{kpi.statusNote}</span>
                 </div>
               ) : (
                 <span />
