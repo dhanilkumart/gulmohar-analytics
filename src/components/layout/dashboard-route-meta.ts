@@ -64,6 +64,10 @@ export const DASHBOARD_ROUTES_META: Record<string, DashboardRouteMeta> = {
     title: "Master Data Management",
     description: "Admin Master Data Management for Departments, Products, Ingredients, Recipes, Breakage Items, and Reasons",
   },
+  "/dashboard/mapping": {
+    title: "Mapping",
+    description: "Petpooja product mapping, material costing, and sales-item issue monitoring.",
+  },
   "/dashboard/users": {
     title: "User Management",
     description: "Manage application accounts, system roles, and outlet floor access for your organization.",

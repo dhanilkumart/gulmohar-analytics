@@ -260,6 +260,22 @@ export class PetpoojaResolver {
       orderType?: string;
     }
   ): ProductResolutionResult {
+    // Priority 1: Exact outlet-specific Petpooja item ID mapping
+    const trimmedItemId = item.petpoojaItemId?.trim();
+    if (trimmedItemId) {
+      const outletMatchedProductId = context.outletItemSettingsMap.get(trimmedItemId);
+      if (outletMatchedProductId) {
+        return {
+          productId: outletMatchedProductId,
+          matchMethod: "outlet_setting_item_id",
+          petpoojaItemId: item.petpoojaItemId,
+          petpoojaItemCode: item.petpoojaItemCode,
+          itemName: item.itemName,
+        };
+      }
+    }
+
+    // Priority 2: Unique, unambiguous product shortcode match within organization
     const normalizedItemCode = normalizeShortCode(item.petpoojaItemCode);
 
     if (normalizedItemCode && context.channelProducts) {

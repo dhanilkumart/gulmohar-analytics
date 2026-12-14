@@ -11,6 +11,7 @@ import {
   GaugeCircle,
   FileBarChart2,
   Database,
+  Link2,
   ReceiptText,
   UtensilsCrossed,
   ShoppingBag,
@@ -66,6 +67,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Menu & Cost Management", href: "/dashboard/menu-cost", icon: UtensilsCrossed },
       { label: "Master Data", href: "/dashboard/master-data", icon: Database },
+      { label: "Mapping", href: "/dashboard/mapping", icon: Link2 },
       { label: "User Management", href: "/dashboard/users", icon: UserCheck },
     ],
   },

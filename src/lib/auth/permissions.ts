@@ -81,7 +81,9 @@ export function canAccessDashboardRoute(role: string, pathname: string): boolean
     return (
       OPERATION_ALLOWED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
       pathname === "/dashboard/master-data" ||
-      pathname.startsWith("/dashboard/master-data/")
+      pathname.startsWith("/dashboard/master-data/") ||
+      pathname === "/dashboard/mapping" ||
+      pathname.startsWith("/dashboard/mapping/")
     );
   }
   if (normalized === "staff") {

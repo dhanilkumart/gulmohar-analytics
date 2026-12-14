@@ -7,7 +7,8 @@ export type ActivityModule =
   | "EXPENSE"
   | "WASTAGE"
   | "BREAKAGE"
-  | "MASTER_DATA";
+  | "MASTER_DATA"
+  | "MAPPING";
 
 const SENSITIVE_KEYS = new Set([
   "password",
@@ -88,6 +89,7 @@ const OPERATION_MANAGER_MODULES: ActivityModule[] = [
   "WASTAGE",
   "BREAKAGE",
   "MASTER_DATA",
+  "MAPPING",
 ];
 
 export function resolveActivityVisibility(
