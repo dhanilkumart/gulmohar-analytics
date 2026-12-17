@@ -63,10 +63,11 @@ export function getGrossFoodMargin(netSales: number | null, foodCost: number | n
 export async function getProductProfitability(
   range: DateRange,
   scope?: SalesScope,
-  menuType?: string
+  menuType?: string,
+  prefetchedSaleItems?: SaleItem[]
 ): Promise<ProductProfitability[]> {
   const [saleItemsInRange, products, dbProducts] = await Promise.all([
-    getSaleItemsInRange(range, scope),
+    prefetchedSaleItems ?? getSaleItemsInRange(range, scope),
     getProductsFromDatabase(scope),
     prisma.product.findMany({
       where: scope?.organizationId ? { organizationId: scope.organizationId } : undefined,

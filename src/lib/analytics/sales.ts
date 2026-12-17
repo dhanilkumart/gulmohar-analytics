@@ -126,11 +126,12 @@ export function getItemQuantitySold(saleItems: SaleItem[]): number {
  */
 export async function getSalesSummary(
   range: DateRange,
-  options?: SalesScope
+  options?: SalesScope,
+  prefetched?: { sales?: Sale[]; saleItems?: SaleItem[] }
 ): Promise<SalesSummary> {
   const [salesInRange, saleItemsInRange] = await Promise.all([
-    getSalesInRange(range, options),
-    getSaleItemsInRange(range, options),
+    prefetched?.sales ?? getSalesInRange(range, options),
+    prefetched?.saleItems ?? getSaleItemsInRange(range, options),
   ]);
 
   const incompleteSalesCount = salesInRange.filter(
@@ -162,9 +163,10 @@ export interface SalesTrendPoint {
 export async function getSalesTrend(
   range: DateRange,
   granularity: TrendGranularity = resolveTrendGranularity(range),
-  options?: SalesScope
+  options?: SalesScope,
+  prefetchedSales?: Sale[]
 ): Promise<SalesTrendPoint[]> {
-  const salesInRange = await getSalesInRange(range, options);
+  const salesInRange = prefetchedSales ?? await getSalesInRange(range, options);
   const sums = sumByPeriod(
     salesInRange,
     granularity,
@@ -186,9 +188,10 @@ export interface OrdersTrendPoint {
 export async function getOrdersTrend(
   range: DateRange,
   granularity: TrendGranularity = resolveTrendGranularity(range),
-  options?: SalesScope
+  options?: SalesScope,
+  prefetchedSales?: Sale[]
 ): Promise<OrdersTrendPoint[]> {
-  const salesInRange = await getSalesInRange(range, options);
+  const salesInRange = prefetchedSales ?? await getSalesInRange(range, options);
   const sums = sumByPeriod(
     salesInRange,
     granularity,
@@ -214,9 +217,10 @@ export interface SalesByOrderType {
  */
 export async function getSalesByOrderType(
   range: DateRange,
-  options?: SalesScope
+  options?: SalesScope,
+  prefetchedSales?: Sale[]
 ): Promise<SalesByOrderType[]> {
-  const salesInRange = await getSalesInRange(range, options);
+  const salesInRange = prefetchedSales ?? await getSalesInRange(range, options);
   const byType = new Map<string, { netSales: number; orderCount: number }>();
 
   for (const sale of salesInRange) {
@@ -243,9 +247,10 @@ export interface SalesByPaymentMethod {
  */
 export async function getSalesByPaymentMethod(
   range: DateRange,
-  options?: SalesScope
+  options?: SalesScope,
+  prefetchedSales?: Sale[]
 ): Promise<SalesByPaymentMethod[]> {
-  const salesInRange = await getSalesInRange(range, options);
+  const salesInRange = prefetchedSales ?? await getSalesInRange(range, options);
   const byMethod = new Map<string, { netSales: number; orderCount: number }>();
 
   for (const sale of salesInRange) {
@@ -276,9 +281,10 @@ export interface HourlySales {
  */
 export async function getHourlySales(
   range: DateRange,
-  options?: SalesScope
+  options?: SalesScope,
+  prefetchedSales?: Sale[]
 ): Promise<HourlySales[]> {
-  const salesInRange = await getSalesInRange(range, options);
+  const salesInRange = prefetchedSales ?? await getSalesInRange(range, options);
   const byHour = new Map<number, { netSales: number; orderCount: number }>();
 
   for (const sale of salesInRange) {
@@ -313,9 +319,10 @@ export interface ItemSalesRanking {
  */
 export async function getItemSalesRanking(
   range: DateRange,
-  options?: SalesScope
+  options?: SalesScope,
+  prefetchedSaleItems?: SaleItem[]
 ): Promise<ItemSalesRanking[]> {
-  const saleItems = await getSaleItemsInRange(range, options);
+  const saleItems = prefetchedSaleItems ?? await getSaleItemsInRange(range, options);
 
   const byName = new Map<
     string,

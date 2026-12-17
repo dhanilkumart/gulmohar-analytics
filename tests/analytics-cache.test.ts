@@ -133,3 +133,30 @@ test("targeted invalidation and org/outlet isolation", async () => {
   assert.equal(c1, 1);
   assert.equal(c2, 0);
 });
+
+test("failed background refresh preserves stale data without unhandled rejection", async () => {
+  clearAnalyticsCacheForTests();
+  const key = buildAnalyticsCacheKey({
+    domain: "analytics",
+    organizationId: "org-1",
+    outletId: "out-1",
+    from: "2026-11-01",
+    to: "2026-11-30",
+    extra: "tier1",
+  });
+  await getOrSetAnalyticsCache(key, async () => ({ total: 100 }));
+
+  const staleNow = Date.now() + STALE_TIME_MS + 1000;
+  const staleRes = await getOrSetAnalyticsCache(
+    key,
+    async () => {
+      throw new Error("simulated DB failure");
+    },
+    { now: staleNow }
+  );
+  assert.deepEqual(staleRes, { total: 100 });
+
+  await new Promise((r) => setTimeout(r, 20));
+  const afterFailure = await getOrSetAnalyticsCache(key, async () => ({ total: 999 }));
+  assert.deepEqual(afterFailure, { total: 100 });
+});

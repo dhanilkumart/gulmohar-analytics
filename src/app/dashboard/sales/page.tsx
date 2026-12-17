@@ -1,5 +1,8 @@
+import { Suspense } from "react";
 import { getDashboardSalesScope } from "@/lib/auth/dashboard-sales-scope";
 import { buildAnalyticsCacheKey, getOrSetAnalyticsCache } from "@/lib/cache/analytics-cache";
+import { scheduleHeavyAnalytics } from "@/lib/analytics/query-scheduler";
+import { AnalyticsSectionBoundary } from "@/components/dashboard/analytics-section-boundary";
 import type { SalesScope } from "@/lib/data/sales";
 import { BadgePercent, ReceiptText } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -18,6 +21,8 @@ import { inr, num } from "@/lib/format";
 import { parseGlobalRangeParams, type RawSearchParams } from "@/lib/date-range-params";
 import { getCategoriesFromDatabase } from "@/lib/data/categories";
 import {
+  getSalesInRange,
+  getSaleItemsInRange,
   getSalesSummary,
   getOrderHealth,
   getSalesTrend,
@@ -47,42 +52,59 @@ async function getSalesPageData(range: DateRange, scope: SalesScope) {
     from: range.from,
     to: range.to,
   });
-  return getOrSetAnalyticsCache(cacheKey, async () => {
-    // Batch queries in controlled stages to stay within Prisma's connection_limit=5 pool
-    const [salesSummary, orderHealth, salesTrend, ordersTrend] = await Promise.all([
-      getSalesSummary(range, scope),
-      getOrderHealth(range, scope),
-      getSalesTrend(range, undefined, scope),
-      getOrdersTrend(range, undefined, scope),
-    ]);
-    const [hourlySales, byOrderType, byPaymentMethod, productProfitability] = await Promise.all([
-      getHourlySales(range, scope),
-      getSalesByOrderType(range, scope),
-      getSalesByPaymentMethod(range, scope),
-      getProductProfitability(range, scope),
-    ]);
-    const [categories, itemRankings, kpiTrends, unmappedItems] = await Promise.all([
-      getCategoriesFromDatabase(scope),
-      getItemSalesRanking(range, scope),
-      getDailySalesKpiTrends(range, scope),
-      getUnmappedSalesItems(range, scope),
-    ]);
+  return getOrSetAnalyticsCache(cacheKey, () =>
+    scheduleHeavyAnalytics(async () => {
+      // Fetch shared sales and sale-items datasets once per cold cache load
+      const [salesInRange, saleItemsInRange] = await Promise.all([
+        getSalesInRange(range, scope),
+        getSaleItemsInRange(range, scope),
+      ]);
 
-    return {
-      salesSummary,
-      orderHealth,
-      salesTrend,
-      ordersTrend,
-      hourlySales,
-      byOrderType,
-      byPaymentMethod,
-      productProfitability,
-      categories,
-      itemRankings,
-      kpiTrends,
-      unmappedItems,
-    };
-  });
+      // In-memory aggregations over shared datasets (zero extra DB queries)
+      const [
+        salesSummary,
+        salesTrend,
+        ordersTrend,
+        hourlySales,
+        byOrderType,
+        byPaymentMethod,
+        itemRankings,
+      ] = await Promise.all([
+        getSalesSummary(range, scope, { sales: salesInRange, saleItems: saleItemsInRange }),
+        getSalesTrend(range, undefined, scope, salesInRange),
+        getOrdersTrend(range, undefined, scope, salesInRange),
+        getHourlySales(range, scope, salesInRange),
+        getSalesByOrderType(range, scope, salesInRange),
+        getSalesByPaymentMethod(range, scope, salesInRange),
+        getItemSalesRanking(range, scope, saleItemsInRange),
+      ]);
+
+      // Remaining independent DB queries in a single bounded batch
+      const [orderHealth, productProfitability, categories, kpiTrends, unmappedItems] =
+        await Promise.all([
+          getOrderHealth(range, scope),
+          getProductProfitability(range, scope, undefined, saleItemsInRange),
+          getCategoriesFromDatabase(scope),
+          getDailySalesKpiTrends(range, scope),
+          getUnmappedSalesItems(range, scope),
+        ]);
+
+      return {
+        salesSummary,
+        orderHealth,
+        salesTrend,
+        ordersTrend,
+        hourlySales,
+        byOrderType,
+        byPaymentMethod,
+        productProfitability,
+        categories,
+        itemRankings,
+        kpiTrends,
+        unmappedItems,
+      };
+    })
+  );
 }
 
 function buildSalesKpiComparisons(
@@ -111,6 +133,36 @@ export default async function SalesPage({
   const params = await searchParams;
   const resolvedRange = parseGlobalRangeParams(params);
   const scope = await getDashboardSalesScope();
+
+  return (
+    <PageContainer title="Sales Analytics" description="Understand restaurant revenue and order behaviour">
+      <AnalyticsSectionBoundary sectionName="Sales Analytics">
+        <Suspense
+          fallback={
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="surface-card h-28 animate-pulse rounded-2xl border bg-muted/40" />
+                ))}
+              </div>
+              <div className="surface-card h-72 animate-pulse rounded-2xl border bg-muted/40" />
+            </div>
+          }
+        >
+          <SalesContent resolvedRange={resolvedRange} scope={scope} />
+        </Suspense>
+      </AnalyticsSectionBoundary>
+    </PageContainer>
+  );
+}
+
+async function SalesContent({
+  resolvedRange,
+  scope,
+}: {
+  resolvedRange: ReturnType<typeof parseGlobalRangeParams>;
+  scope: SalesScope;
+}) {
   const { range, comparison, previousRange } = resolvedRange;
 
   const [current, previous] = await Promise.all([
@@ -191,7 +243,7 @@ export default async function SalesPage({
   const itemsMiniData = dailyPoints.map((p) => ({ date: p.date, value: p.itemsSold }));
 
   return (
-    <PageContainer title="Sales Analytics" description="Understand restaurant revenue and order behaviour">
+    <>
       {/* KPI Overview (Concept A: 4 Primary Cards + Compact Financial Summary) */}
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -342,6 +394,6 @@ export default async function SalesPage({
 
       {/* Unmapped Menu Items */}
       <UnmappedMenuItemsSection items={current.unmappedItems} />
-    </PageContainer>
+    </>
   );
 }
