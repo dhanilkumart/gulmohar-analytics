@@ -44,6 +44,17 @@ import {
  * concrete range. Every field comes from an existing analytics function
  * — see the data-contract mapping in the integration report.
  */
+function getCachedOrderHealth(range: DateRange, scope: SalesScope) {
+  const cacheKey = `${buildAnalyticsCacheKey({
+    domain: "sales",
+    organizationId: scope.organizationId ?? "default",
+    outletId: scope.outletId,
+    from: range.from,
+    to: range.to,
+  })}:order-health`;
+  return getOrSetAnalyticsCache(cacheKey, () => getOrderHealth(range, scope));
+}
+
 async function getSalesPageData(range: DateRange, scope: SalesScope) {
   const cacheKey = buildAnalyticsCacheKey({
     domain: "sales",
@@ -80,13 +91,12 @@ async function getSalesPageData(range: DateRange, scope: SalesScope) {
       ]);
 
       // Remaining independent DB queries in a single bounded batch
-      const [orderHealth, productProfitability, categories, kpiTrends, unmappedItems] =
+      const [orderHealth, productProfitability, categories, kpiTrends] =
         await Promise.all([
-          getOrderHealth(range, scope),
+          getCachedOrderHealth(range, scope),
           getProductProfitability(range, scope, undefined, saleItemsInRange),
           getCategoriesFromDatabase(scope),
           getDailySalesKpiTrends(range, scope),
-          getUnmappedSalesItems(range, scope),
         ]);
 
       return {
@@ -101,7 +111,6 @@ async function getSalesPageData(range: DateRange, scope: SalesScope) {
         categories,
         itemRankings,
         kpiTrends,
-        unmappedItems,
       };
     })
   );
@@ -125,6 +134,28 @@ function buildSalesKpiComparisons(
   };
 }
 
+async function SalesOrderHealthSection({
+  range,
+  scope,
+}: {
+  range: DateRange;
+  scope: SalesScope;
+}) {
+  const orderHealth = await getCachedOrderHealth(range, scope);
+  return <OrderHealthSection metrics={orderHealth} />;
+}
+
+async function SalesUnmappedItemsSection({
+  range,
+  scope,
+}: {
+  range: DateRange;
+  scope: SalesScope;
+}) {
+  const unmappedItems = await getUnmappedSalesItems(range, scope);
+  return <UnmappedMenuItemsSection items={unmappedItems} />;
+}
+
 export default async function SalesPage({
   searchParams,
 }: {
@@ -136,7 +167,7 @@ export default async function SalesPage({
 
   return (
     <PageContainer title="Sales Analytics" description="Understand restaurant revenue and order behaviour">
-      <AnalyticsSectionBoundary sectionName="Sales Analytics">
+      <AnalyticsSectionBoundary sectionName="Sales Overview & Trends">
         <Suspense
           fallback={
             <div className="space-y-4">
@@ -150,6 +181,18 @@ export default async function SalesPage({
           }
         >
           <SalesContent resolvedRange={resolvedRange} scope={scope} />
+        </Suspense>
+      </AnalyticsSectionBoundary>
+
+      <AnalyticsSectionBoundary sectionName="Order Health">
+        <Suspense fallback={<div className="surface-card h-40 animate-pulse rounded-2xl border bg-muted/40" />}>
+          <SalesOrderHealthSection range={resolvedRange.range} scope={scope} />
+        </Suspense>
+      </AnalyticsSectionBoundary>
+
+      <AnalyticsSectionBoundary sectionName="Unmapped Menu Items">
+        <Suspense fallback={<div className="surface-card h-40 animate-pulse rounded-2xl border bg-muted/40" />}>
+          <SalesUnmappedItemsSection range={resolvedRange.range} scope={scope} />
         </Suspense>
       </AnalyticsSectionBoundary>
     </PageContainer>
@@ -386,14 +429,8 @@ async function SalesContent({
         <CategoryPerformanceChart data={categoryPerformanceData} />
       </div>
 
-      {/* Order Health & Fulfillment Breakdown */}
-      <OrderHealthSection metrics={current.orderHealth} />
-
       {/* Product performance table */}
       <ProductPerformanceTable rows={productRows} />
-
-      {/* Unmapped Menu Items */}
-      <UnmappedMenuItemsSection items={current.unmappedItems} />
     </>
   );
 }

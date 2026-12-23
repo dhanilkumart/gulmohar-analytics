@@ -9,12 +9,12 @@ export const DASHBOARD_ROUTES_META: Record<string, DashboardRouteMeta> = {
     description: "Database orders and read-only Petpooja response inspection",
   },
   "/dashboard": {
+    title: "Dashboard",
+    description: "Core sales, guest, purchasing, consumption, and contribution KPIs",
+  },
+  "/dashboard/executive": {
     title: "Executive Dashboard",
     description: "Restaurant performance overview and management analytics",
-  },
-  "/dashboard/analytics": {
-    title: "Analytics",
-    description: "Core sales, guest, purchasing, consumption, and contribution KPIs",
   },
   "/dashboard/sales": {
     title: "Sales Analytics",

@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     );
 
     // 6. Role-based redirect
-    let redirectUrl = "/dashboard/analytics";
+    let redirectUrl = "/dashboard";
     const roleStr = String(roleLower);
     if (roleStr === "operation_manager" || roleStr === "staff") {
       redirectUrl = "/dashboard/purchases-consumption";

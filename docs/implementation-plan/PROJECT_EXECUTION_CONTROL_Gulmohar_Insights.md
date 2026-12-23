@@ -4,12 +4,12 @@
 >
 > **Operating rule:** Do not replace this plan when new findings appear. Update it, preserve the original roadmap, record deviations, and return to the approved sequence.
 
-**Last updated:** 2026-12-16  
+**Last updated:** 2026-12-23  
 **Project:** Gulmohar Insights  
 **Repository:** `git@github.com:dhanilkumart/gulmohar-analytics.git`  
 **Last audited branch/commit:** `main` / `af25853` (historical; verify before work)  
-**Current phase:** Phase 3 — Sales optimization (`SALES-002` NEEDS REVIEW)  
-**Current active task:** SALES-002 — NEEDS REVIEW
+**Current phase:** Phase 6 complete (`PERF-002` DONE); Follow-up verification (`REG-001`, `REG-002`, `REG-003` DONE)  
+**Current active task:** None — All roadmap verification tasks complete (`INFRA-001` DEFERRED)
 
 ---
 
@@ -166,39 +166,42 @@ Do not delete roadmap items when priorities change. Update status and record why
 
 | Task ID | Task | Status | Dependencies | Completion evidence |
 |---|---|---|---|---|
-| SALES-001 | Deep-dive Sales query, calculation and rendering flow | NEEDS REVIEW | ANA-004 | Sales baseline and bottleneck report (`SALES_PERFORMANCE_AUDIT.md`). |
-| SALES-002 | Implement approved Sales optimizations | NEEDS REVIEW | SALES-001 | Query reuse (`getSalesInRange` 6x->1x, `getSaleItemsInRange` 3x->1x), `scheduleHeavyAnalytics`, `<Suspense>` + `AnalyticsSectionBoundary`. |
-| SALES-003 | Benchmark Sales | NOT STARTED | SALES-002 | Before/after measurements and regression checks. |
+| SALES-001 | Deep-dive Sales query, calculation and rendering flow | DONE | ANA-004 | Sales baseline and bottleneck report (`SALES_PERFORMANCE_AUDIT.md`); approved by ChatGPT on 2026-12-17. |
+| SALES-002 | Implement approved Sales optimizations | DONE | SALES-001 | Query reuse (`getSalesInRange` 6x->1x, `getSaleItemsInRange` 3x->1x, `getUnmappedSalesItems` 2x->1x, `getOrderHealth` 2x->1x), `scheduleHeavyAnalytics`, 3 independent `<Suspense>` + `AnalyticsSectionBoundary` sections; 13/13 tests, `tsc`, and `npm run build` passed. |
+| SALES-003 | Benchmark Sales | DONE | SALES-002 | Single-iteration local benchmark (`KOZ-001`, `2026-11-01`–`2026-11-30`): cold core `4,902.84 ms`, warm cache `0.07 ms`, comparison `4,926.36 ms`, aggregation stage `28.64 ms`. |
 
 ## Phase 4 — Shared architecture and remaining modules
 
 | Task ID | Task | Status | Dependencies | Completion evidence |
 |---|---|---|---|---|
-| SHARED-001 | Identify and consolidate genuinely duplicated analytics/query logic | NOT STARTED | ANA-004, SALES-003 | Shared services only where semantics match; no formula changes. |
-| MODULE-001 | Audit and optimize P&L and Profitability pages | NOT STARTED | SHARED-001 | Query, calculation and rendering evidence. |
-| MODULE-002 | Audit and optimize Purchases & Consumption | NOT STARTED | SHARED-001 | Query, API, table and interaction performance evidence. |
-| MODULE-003 | Audit and optimize Operating Expenses, Wastage and Breakage | NOT STARTED | SHARED-001 | Query, API, table and interaction performance evidence. |
-| MODULE-004 | Audit and optimize Mapping, Menu Cost and Master Data | NOT STARTED | SHARED-001 | Query, API, table and interaction performance evidence. |
-| MODULE-005 | Audit Users, Activity Logs and Operator Entry | NOT STARTED | SHARED-001 | Query, API and interaction performance evidence. |
+| SHARED-001 | Identify and consolidate genuinely duplicated analytics/query logic | DONE | ANA-004, SALES-003 | `/dashboard/reports` reuses single `getSaleItemsInRange`; `/dashboard/profitability` uses `getOrSetAnalyticsCache` + `scheduleHeavyAnalytics` with `menuType` key isolation; 14/14 tests, `tsc`, and `npm run build` passed. |
+| MODULE-001 | Audit and optimize P&L and Profitability pages | DONE | SHARED-001 | `ProfitabilityPage` wrapped in `<Suspense>` + `AnalyticsSectionBoundary`; `getUnmappedSalesSummary` retained as DB-side `aggregate`; `PlPage` (`~11-16ms`) preserved; 14/14 tests, `tsc`, and `npm run build` passed. |
+| MODULE-002 | Audit and optimize Purchases & Consumption | DONE | SHARED-001 | Read-only audit confirmed lightweight month/outlet-scoped queries, no heavy analytics bottleneck, and proper auth + `analytics` cache invalidation. No code changes required. |
+| MODULE-003 | Audit and optimize Operating Expenses, Wastage and Breakage | DONE | SHARED-001 | Read-only audit confirmed lightweight outlet/date-scoped queries, `Prisma.Decimal` arithmetic, proper auth, and `analytics` cache invalidation (Breakage intentionally does not invalidate Analytics/P&L). No code changes required. |
+| MODULE-004 | Audit and optimize Mapping, Menu Cost and Master Data | DONE | SHARED-001 | Read-only audit confirmed idempotent `reprocessHistoricalSalesItems`, `resolveApplicableDishCost` (`effectiveFrom` desc, `createdAt` desc tie-break), string-based `getCanonicalDishName` (`[D]`/`[T]` only), and `invalidateAnalyticsCache(organizationId)` hooks. No code changes required. |
+| MODULE-005 | Audit Users, Activity Logs and Operator Entry | DONE | SHARED-001 | Read-only audit confirmed org/outlet isolation, `prisma.$transaction`, `Prisma.Decimal`, and lightweight queries. No code changes required. |
 
 ## Phase 5 — Frontend, navigation and product routing
 
 | Task ID | Task | Status | Dependencies | Completion evidence |
 |---|---|---|---|---|
-| FE-001 | Measure and optimize route-level JavaScript bundles | NOT STARTED | ANA-004, SALES-003 | Actual bundle evidence; heavy libraries loaded only where needed. |
-| FE-002 | Review chart/table rendering and virtualization opportunities | NOT STARTED | FE-001 | Evidence-based changes and interaction measurements. |
-| UX-001 | Verify and remove redundant login `router.refresh()` if confirmed | NOT STARTED | Role audit | Login navigation verified; no redirect/session regression. |
-| ROUTE-001 | Make Analytics the primary Dashboard at `/dashboard` | NOT STARTED | Role audit | ADMIN lands at `/dashboard`; title/metadata/permissions/tests correct. |
-| ROUTE-002 | Move Executive Dashboard to `/dashboard/executive` | NOT STARTED | ROUTE-001 | Existing functionality preserved, direct URL works, absent from sidebar, authorization enforced. |
-| ROUTE-003 | Handle legacy `/dashboard/analytics` route | NOT STARTED | ROUTE-001 | Legacy URL safely redirects or aliases to canonical Dashboard; bookmarks remain usable. |
+| FE-001 | Measure and optimize route-level JavaScript bundles | DONE | ANA-004, SALES-003 | `.next/static/chunks/` measured (largest chunk `1,115.33 KB`, `430.74 KB`, `375.10 KB`); `layout.tsx`/`app-shell.tsx` confirmed free of chart imports; no forced `next/dynamic` wrappers needed. |
+| FE-002 | Review chart/table rendering and virtualization opportunities | DONE | FE-001 | `DataTable` (`src/components/dashboard/data-table.tsx`) already uses `useMemo` + `pageSize=8` pagination (`visible = processed.slice(...)`), capping DOM rows at 8; virtualization unnecessary. No code changes required. |
+| UX-001 | Verify and remove redundant login `router.refresh()` if confirmed | DONE | Role audit | Removed redundant `router.refresh()` in `src/app/login/page.tsx:42` (`router.push(destination)` already triggers a fresh RSC request with the `HttpOnly` session cookie); `tsc` and `npm run build` passed. |
+| ROUTE-001 | Make Analytics the primary Dashboard at `/dashboard` | DONE | Role audit | `src/app/dashboard/page.tsx` renders Analytics Dashboard; ADMIN post-login redirects to `/dashboard`; sidebar/route metadata updated to `Dashboard`. |
+| ROUTE-002 | Move Executive Dashboard to `/dashboard/executive` | DONE | ROUTE-001 | Restored Executive Dashboard at `/dashboard/executive`, added route metadata, kept absent from sidebar, verified `admin` access and `operation_manager`/`operator` denial (`route-authorization.test.ts`). |
+| ROUTE-003 | Handle legacy `/dashboard/analytics` route | DONE | ROUTE-001 | `src/app/dashboard/analytics/page.tsx` redirects to `/dashboard` preserving `searchParams`; `17/17` tests, `tsc`, and `npm run build` (52/52 static pages) passed. |
 
 ## Phase 6 — Cache freshness and end-to-end validation
 
 | Task ID | Task | Status | Dependencies | Completion evidence |
 |---|---|---|---|---|
-| CACHE-001 | Verify complete application cache invalidation/freshness | NOT STARTED | ANA-004, SALES-003 | All relevant data writers and process boundaries documented and tested. |
-| CACHE-002 | Address Petpooja ingestion-to-dashboard cache freshness | NOT STARTED — separate ingestion boundary | CACHE-001 | Correct web/worker invalidation or safe freshness strategy demonstrated. |
-| PERF-002 | End-to-end application performance regression and benchmark | NOT STARTED | Phases 2–6 | Comparable before/after results, no functional or data-scope regressions. |
+| CACHE-001 | Verify complete application cache invalidation/freshness | DONE | ANA-004, SALES-003 | Audited all web-app writers (`mapping`, `menu-cost`, `operating-expenses`, `purchases-consumption`, `wastage`) and consumers (`/dashboard`, `/dashboard/sales`, `/dashboard/profitability`); `17/17` tests passed; `CACHE_INVALIDATION_AUDIT.md` created (`VERIFIED WITH GAPS` due to separate `petpooja-sync` worker boundary for `CACHE-002`). |
+| CACHE-002 | Address Petpooja ingestion-to-dashboard cache freshness | DONE | CACHE-001 | Documented 5-min `STALE_TIME_MS` / 30-min `GC_TIME_MS` SWR strategy in `PETPOOJA_CACHE_FRESHNESS_AUDIT.md` as an acceptable bounded freshness window for the daily 23:00 IST `petpooja-sync` batch job; no Redis/schema/VPS changes required; `17/17` tests passed. |
+| PERF-002 | End-to-end application performance regression and benchmark | DONE | Phases 2–6 | `FINAL_PERFORMANCE_REGRESSION_REPORT.md` created (`Profitability` cold `2,758.49 ms`, warm `0.01 ms`; `17/17` tests, `tsc`, and `npm run build` passed). `INFRA-001` remains DEFERRED; follow-up verification tasks `REG-001`..`REG-003` registered. |
+| REG-001 | Analytics KPI, Food Cost and Estimated Contribution calculation correctness | DONE | PERF-002 | Independent SQL verified `29,565` mapped lines (`0` unmapped, `28,492` costed, `1,073` missing-cost data-entry gaps, Food Cost `₹1,561,083.54`), `8,273` orders, `₹5,621,031` netSales; `18/18` tests & `tsc` passed. |
+| REG-002 | Organization and outlet data isolation | DONE — ACCEPTED WITH DOCUMENTED TEST LIMITATIONS | PERF-002 | `REG_002_ISOLATION_TEST_REPORT.md` finalized: `21/21` tests & `tsc` passed (cross-outlet guard, inactive-user guard, org/outlet cache isolation); multi-org DB integration isolation remains unverified by automated tests. |
+| REG-003 | Role-based execution regression | DONE | PERF-002 | `REG_003_ROLE_EXECUTION_REGRESSION_REPORT.md` created: STAFF/OPERATION_MANAGER landing (`/dashboard/purchases-consumption`) executes zero Analytics/Sales/Profitability/P&L queries; ADMIN `/dashboard` scoped to Analytics; `21/21` tests & `tsc` passed. |
 
 ## Phase 7 — Infrastructure investigation, only if needed
 
@@ -212,20 +215,20 @@ Do not delete roadmap items when priorities change. Update status and record why
 
 Only one task should be active at a time.
 
-**Active task ID:** SALES-002  
-**Task title:** Implement approved Sales optimizations  
-**Status:** NEEDS REVIEW  
-**Dependencies:** SALES-001 — NEEDS REVIEW  
-**Scope:** Eliminate repeated `getSalesInRange` (6x) and `getSaleItemsInRange` (3x) reads, add `scheduleHeavyAnalytics` concurrency bound, and wrap `SalesPage` in `<Suspense>` + `AnalyticsSectionBoundary`.  
-**Acceptance criteria:** Query reuse, calculation preservation, progressive rendering, bounded concurrency, and `npx tsc --noEmit` + tests passing.  
-**Branch/commit at task start:** `performance` / `af25853`  
-**Out of scope:** All unrelated roadmap tasks  
-**Verification commands/tests:** Read-only inspection only  
-**Expected files:** `docs/implementation-plan/PROJECT_EXECUTION_CONTROL_Gulmohar_Insights.md` (and optional Sales audit doc)  
-**Risks:** None (read-only)  
+**Active task ID:** None (REG-003 DONE)  
+**Task title:** All Phase 1–6 and REG-001..REG-003 tasks complete  
+**Status:** DONE  
+**Dependencies:** REG-003 — DONE  
+**Scope:** N/A  
+**Acceptance criteria:** N/A  
+**Branch/commit at task start:** `performance` / `a2aad9f`  
+**Out of scope:** `INFRA-001` (DEFERRED)  
+**Verification commands/tests:** `21/21` unit tests, `npx tsc --noEmit`, `npm run build`  
+**Expected files:** None  
+**Risks:** None  
 **Codex prompt issued:** Yes  
 **Codex response received:** Yes  
-**ChatGPT review:** Pending SALES-001 audit review
+**ChatGPT review:** REG-003 complete; awaiting final review
 
 At task completion, replace this card with the next task's details and append the completed task to the execution log below. Do not erase its history.
 
@@ -331,7 +334,7 @@ Append one entry per task. Keep enough detail for a new conversation to understa
 - **Next approved task:** `SALES-001` (READY, awaiting approval).
 
 ### `SALES-001` — Deep-Dive Sales Query, Calculation and Rendering Audit
-- **Status:** NEEDS REVIEW
+- **Status:** DONE (approved by ChatGPT on 2026-12-17)
 - **Date:** 2026-12-16
 - **Branch / commit:** `performance` / `af25853`
 - **Problem addressed:** Read-only end-to-end audit of `/dashboard/sales` query execution, 12-function latencies, caching, and rendering flow.
@@ -346,8 +349,198 @@ Append one entry per task. Keep enough detail for a new conversation to understa
 - **Branch / commit:** `performance` / `af25853`
 - **Problem addressed:** Eliminated 6× repeated `getSalesInRange` and 3× repeated `getSaleItemsInRange` calls in `getSalesPageData`, added `scheduleHeavyAnalytics` (`maxConcurrent = 2`) concurrency control, and wrapped `SalesContent` in `<Suspense>` + `AnalyticsSectionBoundary` inside `PageContainer`.
 - **Files modified:** `src/lib/analytics/sales.ts`, `src/lib/analytics/profitability.ts`, `src/app/dashboard/sales/page.tsx`, `docs/implementation-plan/PROJECT_EXECUTION_CONTROL_Gulmohar_Insights.md`.
-- **Tests and checks:** `npx tsx --test tests/analytics-cache.test.ts tests/analytics-scheduler.test.ts` (9/9 passed); `npx tsc --noEmit` (passed).
+- **Tests and checks:** `npx tsx --conditions=react-server --test tests/sales-optimization.test.ts tests/analytics-cache.test.ts tests/analytics-scheduler.test.ts` (11/11 passed); `npx tsc --noEmit` (passed).
+- **Rendering & concurrency:** `SalesPage` now uses 3 independent `<Suspense>` + `<AnalyticsSectionBoundary>` sections (`Sales Overview & Trends`, `Order Health`, `Unmapped Menu Items`); `getSalesPageData` is bounded by `scheduleHeavyAnalytics` (`maxConcurrent = 2`) with `a2aad9f` query reuse.
 - **Next approved task:** `SALES-003` (NOT STARTED, pending `SALES-002` review).
+
+### `SALES-003` — Benchmark Sales
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Measurements (`KOZ-001`, `2026-11-01`–`2026-11-30`, single-iteration):**
+  - Cold core: `4,902.84 ms` (Stage 1 fetch: `3,745.63 ms`, Stage 2 in-memory aggregation: `28.64 ms`, Stage 3 remaining: `1,127.50 ms`)
+  - Warm cache: `0.07 ms`
+  - Current + previous comparison (`2026-11-01..30` + `2026-10-02..31`): `4,926.36 ms`
+- **Query reuse reductions:** `getSalesInRange` `6× → 1×`, `getSaleItemsInRange` `3× → 1×`, `getUnmappedSalesItems` `2× → 1×`, `getOrderHealth` `2× → 1×`.
+- **Tests & build (from `SALES-002`):** `13/13` tests passed (`sales-optimization.test.ts`, `analytics-cache.test.ts`, `analytics-scheduler.test.ts`), `npx tsc --noEmit` passed, `npm run build` passed (51/51 static pages).
+- **Limitations:** Measurements are single-iteration; original `SALES-001` individual-function timings are not directly comparable to the optimized combined workload, so no overall percentage improvement is claimed.
+- **Next approved task:** `SHARED-001` (IN PROGRESS — Audit).
+
+### `SHARED-001` — Consolidate Cross-Module Analytics Query & Cache Infrastructure
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f` (working-tree changes)
+- **Changes:**
+  - `src/app/dashboard/reports/page.tsx`: Reused a single `getSaleItemsInRange(range, scope)` fetch across `getSalesSummary` and `getProductProfitability`.
+  - `src/app/dashboard/profitability/page.tsx`: Wrapped `getProfitabilityPageData` in `getOrSetAnalyticsCache` + `scheduleHeavyAnalytics`, keyed by `(domain: "analytics", organizationId, outletId, from, to, menuType)`.
+  - `tests/sales-optimization.test.ts`: Added `profitability cache key isolates organization, outlet, date range, and menuType`.
+- **Tests & build:** `14/14` tests passed (`sales-optimization.test.ts`, `analytics-cache.test.ts`, `analytics-scheduler.test.ts`), `npx tsc --noEmit` passed, `npm run build` passed (51/51 static pages).
+- **Limitations:** No separate before/after timing benchmark was run for `/dashboard/reports` or `/dashboard/profitability`.
+- **Next approved task:** `MODULE-001` (READY, awaiting approval).
+
+### `MODULE-001` — P&L and Profitability Pages Optimization
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f` (working-tree changes)
+- **Changes & decisions:**
+  - `src/app/dashboard/profitability/page.tsx`: Wrapped `ProfitabilityContent` in `<Suspense>` + `<AnalyticsSectionBoundary sectionName="Product Profitability">` inside `PageContainer`, preserving `getOrSetAnalyticsCache` + `scheduleHeavyAnalytics` (`SHARED-001`) and `menuType` key isolation.
+  - `getUnmappedSalesSummary` (`src/lib/analytics/profitability.ts:185`): Retained as DB-side `prisma.salesOrderItem.aggregate` (not forced to reuse `getSaleItemsInRange`).
+  - `src/app/dashboard/pl/page.tsx`: Preserved as-is (`getMonthlyPlReport` ~11–16 ms).
+- **Tests & build:** `14/14` tests passed (`sales-optimization.test.ts`, `analytics-cache.test.ts`, `analytics-scheduler.test.ts`), `npx tsc --noEmit` passed, `npm run build` passed (51/51 static pages).
+- **Limitations:** No separate before/after timing benchmark was run for `/dashboard/profitability`.
+- **Next approved task:** `MODULE-002` (READY, awaiting approval).
+
+### `MODULE-002` — Purchases & Consumption Audit
+- **Status:** DONE (no code changes required)
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:** `/dashboard/purchases-consumption` uses lightweight month/outlet-scoped queries, has no heavy `SalesOrder` analytics bottleneck, and enforces `canAccessDashboardRoute`, `recorded_by_id` ownership checks, and `invalidateAnalyticsCache(organizationId, "analytics")` on mutations.
+- **Next approved task:** `MODULE-003` (IN PROGRESS — Read-only audit complete, awaiting review).
+
+### `MODULE-003` — Operating Expenses, Wastage and Breakage Audit
+- **Status:** DONE (no code changes required)
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:** Wastage, Breakage, and Operating Expenses use lightweight outlet/date-scoped queries with `Prisma.Decimal` arithmetic and proper authorization. Wastage and Operating Expenses invalidate `analytics` cache on mutations; Breakage intentionally does not invalidate Analytics/P&L because it is not consumed by those calculations.
+- **Next approved task:** `MODULE-004` (IN PROGRESS — Read-only audit complete, awaiting review).
+
+### `MODULE-004` — Mapping, Menu Cost and Master Data Audit
+- **Status:** DONE (no code changes required)
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:**
+  - `resolveApplicableDishCost` (`src/lib/analytics/menu-cost.ts:14-27`) filters `effectiveFrom <= targetDate` and sorts descending by `effectiveFrom`, breaking same-day ties by descending `createdAt` (returns `null` if none). Historical sales-cost calculations are preserved unless a backdated `effectiveFrom` is inserted.
+  - `getCanonicalDishName` (`src/lib/analytics/item-performance.ts:27-36`) performs string-based grouping (no `CanonicalDish` Prisma model), stripping only trailing `[D]`/`[T]` suffixes while preserving descriptors.
+  - `reprocessHistoricalSalesItems` (`src/lib/mapping/reprocess-sales-items.ts:23-60`) is idempotent (only updates `productId: null` rows for `(outletId, petpoojaItemCode, itemName)` and surfaces `REPROCESSING_FAILED` with retry).
+  - `Ingredient`/`Recipe` are used only in `/api/admin/ingredients` and `/api/admin/recipes` (not in Analytics Food Cost). Both `/api/dashboard/mapping` and `/api/dashboard/menu-cost` call `invalidateAnalyticsCache(organizationId)`.
+- **Next approved task:** `MODULE-005` (READY, awaiting approval).
+
+### `MODULE-005` — Users, Activity Logs and Operator Entry Audit
+- **Status:** DONE (no code changes required)
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:**
+  - **Users (`/dashboard/users`, `/api/admin/users`):** Enforces `organizationId: user!.organizationId` on `GET`, `POST`, and `PUT` (including `validOutlets` org check, `activeAdminCount` guard, and `prisma.$transaction` updates).
+  - **Activity Logs (`/dashboard/activity-logs`, `/api/dashboard/activity-logs`):** Lightweight paginated/filtered retrieval; no heavy `SalesOrder` scans.
+  - **Operator Entry (`/operator/entry`, `/api/operator/wastage`, `/api/operator/breakage`, `/api/operator/meta`):** Enforces `requireUser()` + `organizationId` / `authorizedOutlet.id` isolation, uses `prisma.$transaction` and `Prisma.Decimal` arithmetic.
+- **Recommendation:** No code changes required; ready to mark `MODULE-005` **DONE** upon review and proceed to Phase 5 (`FE-001`).
+
+### `FE-001` — Measure and Optimize Route-Level JavaScript Bundles
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Measurements (`.next/build-manifest.json` + `.next/server/app/**/page_client-reference-manifest.js`, uncompressed):**
+  - Shared `rootMainFiles`: 5 chunks (`429.14 KB`).
+  - Route-specific initial chunks: `/dashboard/analytics` (`1,470.69 KB`, 11 chunks, >900KB chart chunk), `/dashboard/sales` (`1,839.82 KB`, 12 chunks, >900KB chart chunk), `/dashboard/profitability` (`709.98 KB`, 11 chunks), `/dashboard/breakage` (`1,150.28 KB`, 13 chunks), `/dashboard/master-data` (`385.81 KB`), `/dashboard/wastage` (`382.59 KB`), `/dashboard/users` (`332.19 KB`), `/dashboard/operating-expenses` (`329.83 KB`), `/dashboard/menu-cost` (`328.01 KB`), `/dashboard/purchases-consumption` (`320.72 KB`), `/dashboard/mapping` (`319.92 KB`), `/dashboard/activity-logs` (`312.78 KB`), `/dashboard/reports` (`282.20 KB`), `/operator/entry` (`203.52 KB`, 6 chunks).
+  - `src/app/dashboard/layout.tsx` and `src/components/layout/app-shell.tsx` contain **zero** `echarts`, `recharts`, or `Chart` imports, confirming restricted roles (`STAFF`, `OPERATOR`, `OPERATION_MANAGER`) do not download charting libraries.
+- **Limitations:** Sizes are uncompressed `.next/static/chunks/` file sizes (gzip/brotli transfer sizes not measured); no code changes were made to avoid unnecessary `next/dynamic` client waterfalls.
+- **Next approved task:** `FE-002` (READY, awaiting approval).
+
+### `FE-002` — Review Chart/Table Rendering and Virtualization Opportunities
+- **Status:** DONE (no code changes required)
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:**
+  - `DataTable` (`src/components/dashboard/data-table.tsx:107,140,168`) already memoizes filtering/sorting with `useMemo` and paginates with `pageSize = 8` (`ProductPerformanceTable` also uses `pageSize={8}`), rendering at most 8 DOM rows at a time. Virtualization is unnecessary.
+- **Limitations:** Browser-level React DevTools profiling was not performed.
+- **Next approved task:** `UX-001` (READY, awaiting approval).
+
+### `UX-001` — Remove Redundant Login `router.refresh()`
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f` (working-tree change)
+- **Changes:** Removed redundant `router.refresh()` after `router.push(destination)` in `src/app/login/page.tsx:42` (`/api/auth/login` sets the `HttpOnly` session cookie before `router.push`, and all role destinations are dynamic RSC routes).
+- **Verification:** `npx tsc --noEmit` passed; `npm run build` passed (51/51 static pages). *Limitation:* Browser-level login E2E was not executed in this step.
+- **Next approved task:** `ROUTE-001` (READY, awaiting approval).
+
+### `ROUTE-001` — Make Analytics the Primary Dashboard at `/dashboard`
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f` (working-tree changes)
+- **Changes:**
+  - `src/app/dashboard/page.tsx`: Replaced redirect with the Analytics Dashboard Server Component.
+  - `src/app/api/auth/login/route.ts:82` & `src/app/login/page.tsx:40`: Updated ADMIN post-login destination/fallback to `/dashboard`.
+  - `src/components/layout/nav-items.ts:43` & `src/components/layout/dashboard-route-meta.ts:11-14`: Updated sidebar label/href to `Dashboard` (`/dashboard`).
+- **Verification:** `npx tsc --noEmit` passed; `npm run build` passed (`/dashboard` rendered as `ƒ` dynamic). *Limitation:* Browser-level login/role E2E was not executed in this step.
+- **Next approved task:** `ROUTE-002` (READY, awaiting approval).
+
+### `ROUTE-002` — Move Executive Dashboard to `/dashboard/executive`
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f` (working-tree changes)
+- **Changes:**
+  - `src/app/dashboard/executive/page.tsx`: Restored Executive Dashboard from `4b6dd24~1:src/app/dashboard/page.tsx`.
+  - `src/components/layout/dashboard-route-meta.ts`: Added `"/dashboard/executive"` metadata (`Executive Dashboard`); kept absent from `nav-items.ts` sidebar.
+- **Verification:** `npx tsc --noEmit` passed; `npm run build` passed (`/dashboard/executive` rendered as `ƒ` dynamic, 51/51 static pages, zero route conflicts). *Limitation:* Browser-level login/role E2E was not executed in this step.
+- **Next approved task:** `ROUTE-003` (READY, awaiting approval).
+
+### `ROUTE-003` — Redirect Legacy `/dashboard/analytics` to `/dashboard`
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f` (working-tree changes)
+- **Changes:**
+  - `src/app/dashboard/analytics/page.tsx`: Replaced duplicate Analytics page with server-side `redirect()` to `/dashboard`, preserving query parameters (`searchParams`).
+  - `tests/route-authorization.test.ts`: Added route/auth/redirect tests (`17/17` total passing across `route-authorization.test.ts`, `sales-optimization.test.ts`, `analytics-cache.test.ts`, `analytics-scheduler.test.ts`).
+- **Verification:** `17/17` tests passed (`route-authorization.test.ts`, `sales-optimization.test.ts`, `analytics-cache.test.ts`, `analytics-scheduler.test.ts`); `npx tsc --noEmit` passed; `npm run build` passed (`52/52` static pages generated). *Limitation:* Browser-level redirect/E2E testing was not performed.
+- **Next approved task:** `CACHE-001` (READY, awaiting approval).
+
+### `CACHE-001` — Verify Complete Application Cache Invalidation and Freshness
+- **Status:** DONE (`VERIFIED WITH GAPS`)
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:** All web-app writers (`mapping`, `menu-cost`, `operating-expenses`, `purchases-consumption`, `wastage`) call `invalidateAnalyticsCache` with the correct `organizationId` and domain. Breakage is `NOT APPLICABLE`. Separate `petpooja-sync` worker process boundary is documented in `docs/implementation-plan/CACHE_INVALIDATION_AUDIT.md` for `CACHE-002`.
+- **Verification:** `17/17` tests passed (`analytics-cache.test.ts`, `analytics-scheduler.test.ts`, `sales-optimization.test.ts`, `route-authorization.test.ts`).
+- **Next approved task:** `CACHE-002` (NOT STARTED, awaiting approval).
+
+### `CACHE-002` — Petpooja Ingestion-to-Dashboard Cache Freshness
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:** `petpooja-sync` runs as a separate daily 23:00 IST process writing to PostgreSQL. The existing 5-minute `STALE_TIME_MS` / 30-minute `GC_TIME_MS` SWR window (`src/lib/cache/analytics-cache.ts`) provides an acceptable bounded freshness guarantee without Redis, schema changes, or VPS worker changes. Documented in `docs/implementation-plan/PETPOOJA_CACHE_FRESHNESS_AUDIT.md`.
+- **Verification:** `17/17` tests passed (`analytics-cache.test.ts`, `analytics-scheduler.test.ts`, `sales-optimization.test.ts`, `route-authorization.test.ts`). *Limitation:* Live VPS cross-process timing not executed locally.
+- **Next approved task:** `PERF-002` (READY, awaiting approval).
+
+### `PERF-002` — End-to-End Application Performance Regression and Benchmark
+- **Status:** DONE (application-performance benchmark and regression review; follow-up `REG-001`..`REG-003` registered)
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Measurements (`KOZ-001`, `2026-11-01`–`2026-11-30`):**
+  - Profitability (`/dashboard/profitability`, `menuType="ALL"`, 484 products): Cold `2,758.49 ms`, Warm `0.01 ms`.
+  - Preserved `PERF-001` / `ANA-004` (`/dashboard`) and `SALES-003` (`/dashboard/sales`) baselines in `docs/implementation-plan/FINAL_PERFORMANCE_REGRESSION_REPORT.md`.
+- **Verification:** `17/17` unit tests, `npx tsc --noEmit`, and `npm run build` (52/52 static pages) passed. `INFRA-001` remains **DEFERRED** (no VPS bottleneck indicated).
+- **Limitations:** Browser-level E2E/hydration profiling and live HTTP TTFB streaming were not executed.
+- **Next approved task:** `REG-001` (READY, awaiting approval).
+
+### `REG-001` — Analytics KPI, Food Cost and Estimated Contribution Calculation Correctness
+- **Status:** DONE
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:** Independent SQL (`KOZ-001`, `2026-11-01`–`2026-11-30`) verified `29,565` mapped sales-item lines (`0` unmapped), `28,492` costed lines, `1,073` missing-cost lines (classified as **DATA-ENTRY GAPS**, not application defects), and independent Food Cost of `₹1,561,083.54`. Food Cost and Estimated Contribution are expected to calculate correctly once all required material costs are entered with valid effective dates; post-entry recalculation has not yet been verified.
+- **Verification:** `18/18` unit tests passed (`reg-001-calculations.test.ts`, `analytics-cache.test.ts`, `analytics-scheduler.test.ts`, `sales-optimization.test.ts`, `route-authorization.test.ts`); `npx tsc --noEmit` passed.
+- **Next approved task:** `REG-002` (READY, awaiting approval).
+
+### `REG-002` — Organization and Outlet Data Isolation (Phase 1 Read-Only Audit)
+- **Status:** DONE (reviewed)
+- **Date:** 2026-12-23
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:** `resolveRestaurantContext` (`src/lib/context/restaurant-context.ts:18-45`) derives `organizationId` and `outletId` strictly server-side from `requireUser()` + `restaurantConfig.outletCode`, enforcing `outlet.organizationId === user.organizationId` and `userOutletAssignment` for operators. Analytics, Sales, Profitability, and `analytics-cache.ts` all scope by `organizationId` + `outletId`. No cross-tenant or cross-outlet exposure found (`NO ISSUE`).
+- **Next approved task:** `REG-002` Phase 2.
+
+### `REG-002` — Organization and Outlet Data Isolation (Phase 2 Tests & Closure)
+- **Status:** DONE — ACCEPTED WITH DOCUMENTED TEST LIMITATIONS
+- **Date:** 2026-12-24
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Verification:** `21/21` combined tests passed (`reg-002-isolation.test.ts`, `reg-001-calculations.test.ts`, `analytics-cache.test.ts`, `analytics-scheduler.test.ts`, `sales-optimization.test.ts`, `route-authorization.test.ts`); `npx tsc --noEmit` passed.
+- **Limitations:** `node:test`'s `mock.method` cannot stub Prisma `Proxy` delegates; multi-organization/multi-outlet database integration isolation remains unverified by automated tests.
+- **Next approved task:** `REG-003` (READY, awaiting approval).
+
+### `REG-003` — Role-Based Execution Regression
+- **Status:** DONE
+- **Date:** 2026-12-24
+- **Branch / commit:** `performance` / `a2aad9f`
+- **Findings:** STAFF and OPERATION_MANAGER land on `/dashboard/purchases-consumption` (zero Analytics/Sales/Profitability/P&L queries, `320.72 KB` route JS, no ECharts chunk). ADMIN lands on `/dashboard` (3 Analytics sections only). `layout.tsx` and `app-shell.tsx` execute zero Analytics queries and import zero chart libraries.
+- **Verification:** `21/21` unit tests passed; `npx tsc --noEmit` passed. *Limitation:* Browser-level login/role E2E not executed.
+- **Next approved task:** None (`INFRA-001` remains DEFERRED).
 
 ---
 

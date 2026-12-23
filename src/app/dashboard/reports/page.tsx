@@ -23,6 +23,7 @@ import { inr, num, pct } from "@/lib/format";
 import { parseGlobalRangeParams, presetLabel, type RawSearchParams } from "@/lib/date-range-params";
 import {
   getOperationalContributionForRange,
+  getSaleItemsInRange,
   getSalesSummary,
   getPreparationVsSoldVsWasted,
   getBreakageInRange,
@@ -45,14 +46,15 @@ import {
  * new aggregation logic, only composes existing results.
  */
 async function getReportsPageData(range: DateRange, scope: SalesScope) {
+  const saleItemsInRange = await getSaleItemsInRange(range, scope);
   const [contribution, salesSummary, preparationTotals, breakageInRange, attendanceInRange, productProfitability] =
     await Promise.all([
       getOperationalContributionForRange(range, scope),
-      getSalesSummary(range, scope),
+      getSalesSummary(range, scope, { saleItems: saleItemsInRange }),
       getPreparationVsSoldVsWasted(range, scope),
       getBreakageInRange(range, scope),
       getAttendanceInRange(range),
-      getProductProfitability(range, scope),
+      getProductProfitability(range, scope, undefined, saleItemsInRange),
     ]);
 
   const preparedQuantity = preparationTotals.reduce((sum, p) => sum + p.preparedQuantity, 0);

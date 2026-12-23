@@ -1,4 +1,8 @@
+import { Suspense } from "react";
 import { getDashboardSalesScope } from "@/lib/auth/dashboard-sales-scope";
+import { buildAnalyticsCacheKey, getOrSetAnalyticsCache } from "@/lib/cache/analytics-cache";
+import { scheduleHeavyAnalytics } from "@/lib/analytics/query-scheduler";
+import { AnalyticsSectionBoundary } from "@/components/dashboard/analytics-section-boundary";
 import type { SalesScope } from "@/lib/data/sales";
 import { ArrowDownCircle, ArrowUpCircle, ChefHat, IndianRupee, Percent, Scale } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
@@ -38,11 +42,23 @@ import {
  * JSON here.
  */
 async function getProfitabilityPageData(range: DateRange, scope: SalesScope, menuType?: string) {
-  const [productProfitability, categories, unmappedSummary] = await Promise.all([
-    getProductProfitability(range, scope, menuType),
-    getCategoriesFromDatabase(scope),
-    getUnmappedSalesSummary(range, scope),
-  ]);
+  const cacheKey = `${buildAnalyticsCacheKey({
+    domain: "analytics",
+    organizationId: scope.organizationId ?? "default",
+    outletId: scope.outletId,
+    from: range.from,
+    to: range.to,
+  })}:profitability:${menuType ?? "all"}`;
+
+  const [productProfitability, categories, unmappedSummary] = await getOrSetAnalyticsCache(cacheKey, () =>
+    scheduleHeavyAnalytics(() =>
+      Promise.all([
+        getProductProfitability(range, scope, menuType),
+        getCategoriesFromDatabase(scope),
+        getUnmappedSalesSummary(range, scope),
+      ])
+    )
+  );
 
   const revenue = productProfitability.reduce((sum, p) => sum + p.revenue, 0);
   const costedItems = productProfitability.filter((p) => p.isCostKnown);
@@ -109,8 +125,40 @@ export default async function ProfitabilityPage({
   const params = await searchParams;
   const resolvedRange = parseGlobalRangeParams(params);
   const scope = await getDashboardSalesScope();
-  const { range, comparison, previousRange } = resolvedRange;
   const menuType = typeof params.menuType === "string" ? params.menuType : "ALL";
+
+  return (
+    <PageContainer title="Profitability" description="Product margins based on product-level food cost">
+      <AnalyticsSectionBoundary sectionName="Product Profitability">
+        <Suspense
+          fallback={
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="surface-card h-28 animate-pulse rounded-2xl border bg-muted/40" />
+                ))}
+              </div>
+              <div className="surface-card h-72 animate-pulse rounded-2xl border bg-muted/40" />
+            </div>
+          }
+        >
+          <ProfitabilityContent resolvedRange={resolvedRange} scope={scope} menuType={menuType} />
+        </Suspense>
+      </AnalyticsSectionBoundary>
+    </PageContainer>
+  );
+}
+
+async function ProfitabilityContent({
+  resolvedRange,
+  scope,
+  menuType,
+}: {
+  resolvedRange: ReturnType<typeof parseGlobalRangeParams>;
+  scope: SalesScope;
+  menuType: string;
+}) {
+  const { range, comparison, previousRange } = resolvedRange;
 
   const [current, previous] = await Promise.all([
     getProfitabilityPageData(range, scope, menuType),
@@ -153,7 +201,7 @@ export default async function ProfitabilityPage({
   }));
 
   return (
-    <PageContainer title="Profitability" description="Product margins based on product-level food cost">
+    <>
       {/* Channel Filter */}
       <div className="flex flex-wrap items-center gap-2">
         {channels.map((channel) => {
@@ -294,6 +342,6 @@ export default async function ProfitabilityPage({
           </CardContent>
         </Card>
       )}
-    </PageContainer>
+    </>
   );
 }
