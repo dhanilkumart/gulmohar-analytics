@@ -30,3 +30,59 @@ assert.equal(res.nonMoving[0].dishName, "Upma");
 assert.equal(res.nonMoving[0].totalQty, 0);
 
 console.log("✅ All consolidated Item Performance tests passed.");
+
+// Authoritative CanonicalDish.name resolution & fallback regression checks
+{
+  const canonicalResult = consolidateAndPartitionItemPerformance([
+    {
+      productId: "c1",
+      itemName: "16",
+      canonicalDishName: "Chicken Manchurian (Dry)",
+      menuType: "NORMAL",
+      quantity: 4,
+      amount: 800,
+    },
+    {
+      productId: "c2",
+      itemName: "16[D]",
+      canonicalDishName: "Chicken Manchurian (Dry)",
+      menuType: "DELIVERY",
+      quantity: 3,
+      amount: 600,
+    },
+    {
+      productId: "c3",
+      itemName: "16[T]",
+      canonicalDishName: "Chicken Manchurian (Dry)",
+      menuType: "TAKEAWAY",
+      quantity: 2,
+      amount: 400,
+    },
+    {
+      productId: "c4",
+      itemName: "Chicken Manchurian (Gravy)",
+      canonicalDishName: "Chicken Manchurian (Gravy)",
+      menuType: "NORMAL",
+      quantity: 5,
+      amount: 1000,
+    },
+    {
+      productId: "s1",
+      itemName: "Standalone Masala Dosa [D]",
+      canonicalDishName: null,
+      menuType: "DELIVERY",
+      quantity: 1,
+      amount: 120,
+    },
+  ]);
+
+  assert.equal(canonicalResult.lowestSelling.length, 3);
+  assert.equal(canonicalResult.lowestSelling[0].dishName, "Standalone Masala Dosa");
+  assert.equal(canonicalResult.lowestSelling[1].dishName, "Chicken Manchurian (Gravy)");
+  assert.equal(canonicalResult.lowestSelling[2].dishName, "Chicken Manchurian (Dry)");
+  assert.equal(canonicalResult.lowestSelling[2].dineInQty, 4);
+  assert.equal(canonicalResult.lowestSelling[2].deliveryQty, 3);
+  assert.equal(canonicalResult.lowestSelling[2].takeawayQty, 2);
+  assert.equal(canonicalResult.lowestSelling[2].totalQty, 9);
+  assert.equal(canonicalResult.lowestSelling[2].amount, 1800);
+}

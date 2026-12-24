@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DetailDrawer } from "@/components/ui/detail-drawer";
 import * as echarts from "echarts";
 import { Search } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -105,11 +106,13 @@ function SearchableDishTableCard({
   description,
   items,
   emptyMessage,
+  onSelectItem,
 }: {
   title: string;
   description: string;
   items: ConsolidatedDishEntry[];
   emptyMessage: string;
+  onSelectItem: (item: ConsolidatedDishEntry) => void;
 }) {
   const [query, setQuery] = useState("");
 
@@ -160,7 +163,16 @@ function SearchableDishTableCard({
                 {filtered.map((item, idx) => (
                   <TableRow
                     key={item.dishName}
-                    className="transition-colors hover:bg-[#f6fbff]"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onSelectItem(item)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectItem(item);
+                      }
+                    }}
+                    className="cursor-pointer transition-colors hover:bg-[#f6fbff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <TableCell className="px-2 text-center text-xs tabular-nums text-muted-foreground">
                       {idx + 1}
@@ -191,6 +203,10 @@ function SearchableDishTableCard({
 }
 
 export function ItemPerformanceSection({ data }: { data: ItemPerformanceData }) {
+  const [selectedDish, setSelectedDish] = useState<{
+    item: ConsolidatedDishEntry;
+    source: "Lowest Selling Items" | "Non-moving Items";
+  } | null>(null);
   const adaptedTop10 = useMemo<ItemSalesRanking[]>(
     () =>
       data.topSelling.slice(0, 10).map((d) => ({
@@ -227,14 +243,73 @@ export function ItemPerformanceSection({ data }: { data: ItemPerformanceData }) 
           description="All non-zero dishes ranked by ascending total quantity"
           items={data.lowestSelling}
           emptyMessage="No item sales recorded in this period."
+          onSelectItem={(item) => setSelectedDish({ item, source: "Lowest Selling Items" })}
         />
         <SearchableDishTableCard
           title="Non-moving Items"
           description="Active dishes with zero sales across all order modes"
           items={data.nonMoving}
           emptyMessage="All active dishes recorded at least one sale in this period."
+          onSelectItem={(item) => setSelectedDish({ item, source: "Non-moving Items" })}
         />
       </div>
+
+      <DetailDrawer
+        open={selectedDish !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedDish(null);
+        }}
+        title={selectedDish?.item.dishName ?? ""}
+        description={selectedDish ? `From ${selectedDish.source}` : undefined}
+      >
+        {selectedDish ? (
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Order-Mode Breakdown
+              </h4>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+                  <div className="text-xs text-muted-foreground">Dine In</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums">
+                    {num(selectedDish.item.dineInQty)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+                  <div className="text-xs text-muted-foreground">Delivery</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums">
+                    {num(selectedDish.item.deliveryQty)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+                  <div className="text-xs text-muted-foreground">Takeaway</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums">
+                    {num(selectedDish.item.takeawayQty)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/70 bg-primary/5 p-3">
+                  <div className="text-xs text-muted-foreground">Combined Quantity</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+                    {num(selectedDish.item.totalQty)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Sales Information
+              </h4>
+              <div className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/20 px-4 py-3">
+                <span className="text-sm text-muted-foreground">Total Sales Amount</span>
+                <span className="text-base font-semibold tabular-nums text-foreground">
+                  {inr(selectedDish.item.amount)}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </DetailDrawer>
     </section>
   );
 }

@@ -644,3 +644,27 @@ After every Codex task:
 - **Verification:**
   - `npx tsc --noEmit`: passed (exit code `0`).
   - `npm run build`: passed (exit code `0`).
+
+### Clickable Dish Details Sidebar for Lowest Selling & Non-Moving Items (2026-12-24)
+
+- **UI (`src/components/dashboard/item-performance-section.tsx`):**
+  - Made rows in both **Lowest Selling Items** and **Non-moving Items** clickable and keyboard-accessible (`role="button"`, `tabIndex={0}`, `Enter`/`Space`, `cursor-pointer`, `focus-visible` ring).
+  - Reused `DetailDrawer` (`src/components/ui/detail-drawer.tsx`) to display the selected `ConsolidatedDishEntry`: canonical `dishName`, source section description (`From Lowest Selling Items` / `From Non-moving Items`), `dineInQty`, `deliveryQty`, `takeawayQty`, `totalQty` (displaying `0` clearly), and `inr(amount)`.
+  - Preserved all existing `consolidateAndPartitionItemPerformance()` calculations, `DAY_SPECIAL` exclusion, and `Top Selling Items` behaviour.
+- **Verification:**
+  - `node --import tsx --test tests/item-performance.test.ts tests/day-special.test.ts`: 5/5 passed (exit code `0`).
+  - `npx tsc --noEmit`: passed (exit code `0`).
+  - `npm run build`: passed (exit code `0`).
+
+### Authoritative CanonicalDish.name Resolution in Item Performance (2026-12-24)
+
+- **Analytics (`src/lib/analytics/item-performance.ts`):**
+  - Added optional `canonicalDishName?: string | null` to `RawProductPerformanceRow`.
+  - Updated `getItemPerformance()` SQL to `LEFT JOIN canonical_dishes cd ON cd.id = p.canonical_dish_id AND cd.is_active = true` and project `cd.name AS canonical_dish_name`.
+  - Updated `consolidateRows()` to prefer `r.canonicalDishName?.trim()` when present, falling back to `getCanonicalDishName(r.itemName, r.menuType)` for standalone products.
+- **Tests (`tests/item-performance.test.ts`):**
+  - Added regression assertions for `CanonicalDish.name` grouping across `NORMAL`, `DELIVERY`, and `TAKEAWAY` variants, `(Dry)` / `(Gravy)` descriptor preservation, and standalone `canonicalDishName: null` fallback.
+- **Verification:**
+  - `node --import tsx --test tests/item-performance.test.ts tests/day-special.test.ts`: 5/5 passed (exit code `0`).
+  - `npx tsc --noEmit`: passed (exit code `0`).
+  - `npm run build`: passed (exit code `0`).

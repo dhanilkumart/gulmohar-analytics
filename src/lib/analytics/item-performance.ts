@@ -4,6 +4,7 @@ import type { DateRange } from "./date-range";
 export interface RawProductPerformanceRow {
   productId: string;
   itemName: string;
+  canonicalDishName?: string | null;
   menuType: string | null;
   quantity: number;
   amount: number;
@@ -47,7 +48,8 @@ function consolidateRows(rows: RawProductPerformanceRow[]): ConsolidatedDishEntr
   const map = new Map<string, ConsolidatedDishEntry>();
 
   for (const r of rows) {
-    const dishName = getCanonicalDishName(r.itemName, r.menuType);
+    const canonical = r.canonicalDishName?.trim();
+    const dishName = canonical ? canonical : getCanonicalDishName(r.itemName, r.menuType);
     const key = dishName.toLowerCase();
     let entry = map.get(key);
     if (!entry) {
@@ -126,6 +128,7 @@ export async function getItemPerformance(
     Array<{
       product_id: string;
       item_name: string;
+      canonical_dish_name: string | null;
       menu_type: string | null;
       quantity: number;
       amount: number;
@@ -149,11 +152,13 @@ export async function getItemPerformance(
     SELECT
       p.id::text AS product_id,
       p.name AS item_name,
+      cd.name AS canonical_dish_name,
       p.menu_type,
       COALESCE(ps.quantity, 0)::float AS quantity,
       COALESCE(ps.amount, 0)::float AS amount
     FROM products p
     ${outletJoin}
+    LEFT JOIN canonical_dishes cd ON cd.id = p.canonical_dish_id AND cd.is_active = true
     LEFT JOIN product_sales ps ON ps.product_id = p.id
     WHERE p.organization_id = $4::uuid
       AND p.is_active = true
@@ -168,6 +173,7 @@ export async function getItemPerformance(
     rows.map((r) => ({
       productId: r.product_id,
       itemName: r.item_name,
+      canonicalDishName: r.canonical_dish_name,
       menuType: r.menu_type,
       quantity: r.quantity,
       amount: r.amount,
