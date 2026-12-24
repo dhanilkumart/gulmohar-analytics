@@ -92,6 +92,8 @@ export function FormActions({
   );
 }
 
+import type { ModalSize } from "@/lib/design-system/modal-sizes";
+
 export function FormDialog({
   open,
   onOpenChange,
@@ -103,6 +105,7 @@ export function FormDialog({
   submitLabel = "Save",
   saving = false,
   disabled = false,
+  size,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -114,10 +117,11 @@ export function FormDialog({
   submitLabel?: string;
   saving?: boolean;
   disabled?: boolean;
+  size?: ModalSize;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent size={size} className={size ? undefined : "sm:max-w-[500px]"}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
