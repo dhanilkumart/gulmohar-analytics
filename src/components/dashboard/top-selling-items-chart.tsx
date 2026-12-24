@@ -4,28 +4,45 @@ import { useEffect, useRef, useState, useMemo } from "react";
 import { useTheme } from "next-themes";
 import * as echarts from "echarts";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChartCard, EmptyState } from "@/components/dashboard/ui-kit";
 import { inr, num } from "@/lib/format";
 import type { ItemSalesRanking } from "@/lib/analytics";
 
-export function TopSellingItemsChart({ data }: { data: ItemSalesRanking[] }) {
+export type OrderModeKey = "dineIn" | "takeaway" | "delivery";
+
+export function TopSellingItemsChart({
+  data,
+  dataByMode,
+  title = "Top-Selling Items",
+  description = "Best performing menu items across the selected period.",
+  className = "xl:col-span-2",
+}: {
+  data: ItemSalesRanking[];
+  dataByMode?: Record<OrderModeKey, ItemSalesRanking[]>;
+  title?: string;
+  description?: string;
+  className?: string;
+}) {
   const [metric, setMetric] = useState<"revenue" | "quantitySold">("revenue");
+  const [orderMode, setOrderMode] = useState<OrderModeKey>("dineIn");
   const chartRef = useRef<HTMLDivElement>(null);
   const chartInstance = useRef<echarts.ECharts | null>(null);
   const { resolvedTheme } = useTheme();
 
+  const activeData = dataByMode ? dataByMode[orderMode] : data;
   const isDark = resolvedTheme === "dark";
-  const hasData = data && data.length > 0;
+  const hasData = activeData && activeData.length > 0;
 
   // Top 10 items sorted based on selected metric
   // For horizontal bar chart in ECharts, we reverse the array so the top #1 item appears at the TOP of the Y-axis.
   const top10 = useMemo(() => {
-    if (!data || data.length === 0) return [];
-    const sorted = [...data]
+    if (!activeData || activeData.length === 0) return [];
+    const sorted = [...activeData]
       .sort((a, b) => (metric === "revenue" ? b.revenue - a.revenue : b.quantitySold - a.quantitySold))
       .slice(0, 10);
     return sorted.reverse();
-  }, [data, metric]);
+  }, [activeData, metric]);
 
   const itemNames = useMemo(() => top10.map((d) => d.itemName), [top10]);
   const values = useMemo(
@@ -168,9 +185,17 @@ export function TopSellingItemsChart({ data }: { data: ItemSalesRanking[] }) {
     };
 
     window.addEventListener("resize", handleResize);
+    const observer =
+      typeof ResizeObserver !== "undefined" && chartRef.current
+        ? new ResizeObserver(() => chart.resize())
+        : null;
+    if (observer && chartRef.current) {
+      observer.observe(chartRef.current);
+    }
 
     return () => {
       window.removeEventListener("resize", handleResize);
+      observer?.disconnect();
     };
   }, [hasData, isDark, itemNames, metric, top10, values]);
 
@@ -185,27 +210,38 @@ export function TopSellingItemsChart({ data }: { data: ItemSalesRanking[] }) {
 
   return (
     <ChartCard
-      className="xl:col-span-2"
-      title="Top-Selling Items"
-      description="Best performing menu items across the selected period."
+      className={className}
+      title={title}
+      description={description}
       action={
-        <div className="bg-secondary inline-flex rounded-xl p-1">
-          {(["revenue", "quantitySold"] as const).map((key) => (
-            <Button
-              key={key}
-              variant="ghost"
-              size="sm"
-              onClick={() => setMetric(key)}
-              className={
-                "h-8 rounded-lg px-3 text-xs font-semibold shadow-none transition-all " +
-                (metric === key
-                  ? "bg-card text-foreground shadow-[var(--shadow-card)]"
-                  : "text-muted-foreground hover:text-foreground")
-              }
-            >
-              {key === "revenue" ? "Revenue" : "Quantity"}
-            </Button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {dataByMode ? (
+            <Tabs value={orderMode} onValueChange={(v) => setOrderMode(v as OrderModeKey)}>
+              <TabsList>
+                <TabsTrigger value="dineIn">Dine In</TabsTrigger>
+                <TabsTrigger value="takeaway">Takeaway</TabsTrigger>
+                <TabsTrigger value="delivery">Delivery</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          ) : null}
+          <div className="bg-secondary inline-flex rounded-xl p-1">
+            {(["revenue", "quantitySold"] as const).map((key) => (
+              <Button
+                key={key}
+                variant="ghost"
+                size="sm"
+                onClick={() => setMetric(key)}
+                className={
+                  "h-8 rounded-lg px-3 text-xs font-semibold shadow-none transition-all " +
+                  (metric === key
+                    ? "bg-card text-foreground shadow-[var(--shadow-card)]"
+                    : "text-muted-foreground hover:text-foreground")
+                }
+              >
+                {key === "revenue" ? "Revenue" : "Quantity"}
+              </Button>
+            ))}
+          </div>
         </div>
       }
     >
