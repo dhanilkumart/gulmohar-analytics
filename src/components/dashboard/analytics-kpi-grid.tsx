@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, History } from "lucide-react";
 import { MetricCard } from "@/components/dashboard/ui-kit";
-import { KpiMiniChart } from "@/components/dashboard/kpi-mini-chart";
+import { KpiHistoryModal } from "@/components/dashboard/kpi-history-modal";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,17 +21,19 @@ interface KpiBreakdownRow {
 
 interface KpiDefinition {
   id: string;
+  historyIconBackground: string;
+  historyIconColor: string;
   label: string;
   value: string;
   gradient:
-    | "deep-green"
-    | "royal-violet"
-    | "ocean-blue"
-    | "teal"
-    | "flame-red"
-    | "burnt-orange"
-    | "saffron-amber"
-    | "rose-pink";
+  | "deep-green"
+  | "royal-violet"
+  | "ocean-blue"
+  | "teal"
+  | "flame-red"
+  | "burnt-orange"
+  | "saffron-amber"
+  | "rose-pink";
   status: CompletenessStatus;
   statusNote: string;
   description: string;
@@ -53,6 +55,7 @@ const STATUS_BADGE_VARIANT: Record<CompletenessStatus, "default" | "secondary" |
 export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [missingDishesOpen, setMissingDishesOpen] = useState(false);
+  const [historyKpi, setHistoryKpi] = useState<{ key: string; title: string; isCurrency: boolean } | null>(null);
 
   const paxCoveragePct =
     data.netOrders > 0 ? Math.round((data.paxRecordedOrders / data.netOrders) * 100) : 0;
@@ -60,8 +63,10 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
   const kpis: KpiDefinition[] = [
     {
       id: "total-sales",
+      historyIconBackground: "#ff6852",
+      historyIconColor: "#7F1D1D",
       label: "Total Sales",
-      value: inr(data.totalSales),
+      value: inr(data.totalSales, { decimals: 0 }),
       gradient: "flame-red",
       status: "Complete",
       statusNote: "GST-inclusive · Successful orders",
@@ -86,6 +91,8 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
     },
     {
       id: "net-orders",
+      historyIconBackground: "#ffc171",
+      historyIconColor: "#78350F",
       label: "Net Orders",
       value: num(data.netOrders),
       gradient: "saffron-amber",
@@ -108,6 +115,8 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
     },
     {
       id: "total-pax",
+      historyIconBackground: "#ff65a5",
+      historyIconColor: "#831843",
       label: "Total Pax",
       value: data.totalPax !== null ? num(data.totalPax) : "—",
       gradient: "rose-pink",
@@ -139,8 +148,10 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
     },
     {
       id: "apc",
+      historyIconBackground: "#39cd71",
+      historyIconColor: "#14532D",
       label: "APC",
-      value: data.apc !== null ? inr(data.apc) : "—",
+      value: data.apc !== null ? inr(data.apc, { decimals: 0 }) : "—",
       gradient: "deep-green",
       status:
         data.apc === null
@@ -173,8 +184,10 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
     },
     {
       id: "aov",
+      historyIconBackground: "#ac78ff",
+      historyIconColor: "#4C1D95",
       label: "Average Order Value",
-      value: data.aov !== null ? inr(data.aov) : "—",
+      value: data.aov !== null ? inr(data.aov, { decimals: 0 }) : "—",
       gradient: "royal-violet",
       status: data.aov !== null ? "Complete" : "Unavailable",
       statusNote: "Total Sales / Net Orders",
@@ -193,8 +206,10 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
     },
     {
       id: "average-sales",
+      historyIconBackground: "#ff9a71",
+      historyIconColor: "#7C2D12",
       label: "Average Sales",
-      value: data.averageSales !== null ? inr(data.averageSales) : "—",
+      value: data.averageSales !== null ? inr(data.averageSales, { decimals: 0 }) : "—",
       gradient: "burnt-orange",
       status: data.averageSales !== null ? "Complete" : "Unavailable",
       statusNote: data.calendarDays > 0 ? `${num(data.calendarDays)} calendar days` : "Invalid date range",
@@ -215,8 +230,10 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
     },
     {
       id: "total-purchases",
+      historyIconBackground: "#1ba0ef",
+      historyIconColor: "#1E3A8A",
       label: "Total Purchases",
-      value: data.totalPurchases !== null ? inr(data.totalPurchases) : "—",
+      value: data.totalPurchases !== null ? inr(data.totalPurchases, { decimals: 0 }) : "—",
       gradient: "ocean-blue",
       status: data.totalPurchases !== null ? "Complete" : "Unavailable",
       statusNote:
@@ -237,8 +254,10 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
     },
     {
       id: "total-consumption",
+      historyIconBackground: "#29c1bc",
+      historyIconColor: "#134E4A",
       label: "Total Consumption",
-      value: data.totalConsumption !== null ? inr(data.totalConsumption) : "—",
+      value: data.totalConsumption !== null ? inr(data.totalConsumption, { decimals: 0 }) : "—",
       gradient: "teal",
       status: data.totalConsumption !== null ? "Complete" : "Unavailable",
       statusNote:
@@ -261,8 +280,10 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
     },
     {
       id: "estimated-contribution",
+      historyIconBackground: "#ff9757",
+      historyIconColor: "#431407",
       label: "Estimated Contribution",
-      value: data.contribution.contribution !== null ? inr(data.contribution.contribution) : "—",
+      value: data.contribution.contribution !== null ? inr(data.contribution.contribution, { decimals: 0 }) : "—",
       gradient: "burnt-orange",
       status: data.contribution.isComplete
         ? "Complete"
@@ -303,8 +324,10 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
     },
     {
       id: "cancelled-invoice-value",
+      historyIconBackground: "#ffc171",
+      historyIconColor: "#422006",
       label: "Cancelled Invoice Value",
-      value: inr(data.cancelledInvoiceValue),
+      value: inr(data.cancelledInvoiceValue, { decimals: 0 }),
       gradient: "saffron-amber",
       status: "Complete",
       statusNote: `${num(data.cancelledOrderCount)} cancelled · Excluded from sales`,
@@ -341,16 +364,26 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
               value={kpi.value}
               gradient={kpi.gradient}
               rightSlot={
-                kpi.sparkline && kpi.sparkline.length > 0 ? (
-                  <KpiMiniChart
-                    data={kpi.sparkline}
-                    type={kpi.chartType ?? "area-line"}
-                    label={kpi.label}
-                    valueType={kpi.valueType ?? "currency"}
-                    className="h-10 w-full"
-                    confineTooltip
-                  />
-                ) : undefined
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setHistoryKpi({
+                      key: kpi.id,
+                      title: kpi.label,
+                      isCurrency: kpi.id !== "netOrders" && kpi.id !== "totalPax",
+                    });
+                  }}
+                  aria-label={`View 5-month history for ${kpi.label}`}
+                  title="View 5-month history"
+                  style={{
+                    backgroundColor: kpi.historyIconBackground,
+                    color: kpi.historyIconColor,
+                  }}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <History className="h-4 w-4" />
+                </button>
               }
             />
             <div className="flex items-center justify-between gap-2 px-1 text-xs">
@@ -384,14 +417,26 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
               value={kpi.value}
               gradient={kpi.gradient}
               rightSlot={
-                kpi.sparkline && kpi.sparkline.length > 0 ? (
-                  <KpiMiniChart
-                    data={kpi.sparkline}
-                    type={kpi.chartType ?? "area-line"}
-                    label={kpi.label}
-                    valueType={kpi.valueType ?? "currency"}
-                  />
-                ) : undefined
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setHistoryKpi({
+                      key: kpi.id,
+                      title: kpi.label,
+                      isCurrency: kpi.id !== "netOrders" && kpi.id !== "totalPax",
+                    });
+                  }}
+                  aria-label={`View 5-month history for ${kpi.label}`}
+                  title="View 5-month history"
+                  style={{
+                    backgroundColor: kpi.historyIconBackground,
+                    color: kpi.historyIconColor,
+                  }}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <History className="h-4 w-4" />
+                </button>
               }
             />
             <div className="flex items-center justify-between gap-2 px-1 text-xs">
@@ -425,101 +470,101 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       >
         {selectedKpi ? (
           <div className="space-y-4 text-sm">
-                <div className="flex items-center justify-between gap-4 rounded-lg border p-3.5">
-                  <span className="text-muted-foreground">Current Value</span>
-                  <span className="text-lg font-bold tabular-nums">{selectedKpi.value}</span>
-                </div>
+            <div className="flex items-center justify-between gap-4 rounded-lg border p-3.5">
+              <span className="text-muted-foreground">Current Value</span>
+              <span className="text-lg font-bold tabular-nums">{selectedKpi.value}</span>
+            </div>
 
-                <div className="space-y-2">
-                  <h4 className="font-semibold">Calculation Breakdown</h4>
-                  <div className="divide-y rounded-lg border">
-                    {selectedKpi.breakdown.map((row) => (
-                      <div key={row.label} className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-                        <span className="text-muted-foreground">{row.label}</span>
-                        <span className="shrink-0 font-medium tabular-nums">{row.value}</span>
-                      </div>
-                    ))}
+            <div className="space-y-2">
+              <h4 className="font-semibold">Calculation Breakdown</h4>
+              <div className="divide-y rounded-lg border">
+                {selectedKpi.breakdown.map((row) => (
+                  <div key={row.label} className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                    <span className="text-muted-foreground">{row.label}</span>
+                    <span className="shrink-0 font-medium tabular-nums">{row.value}</span>
                   </div>
-                </div>
-
-                {selectedKpi.missingInputs.length > 0 && (
-                  <div className="space-y-2">
-                    <h4 className="font-semibold text-destructive">Missing / Incomplete Inputs</h4>
-                    <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-                      {selectedKpi.missingInputs.map((msg) => (
-                        <li key={msg}>{msg}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <div className="space-y-2 rounded-lg border border-border/80 bg-muted/40 p-3 text-xs">
-                  <div className="space-y-1">
-                    <p className="font-semibold text-foreground">How this is calculated</p>
-                    <p className="text-muted-foreground">{selectedKpi.howCalculated}</p>
-                  </div>
-                  {selectedKpi.references.length > 0 && (
-                    <div className="space-y-1 border-t border-border/60 pt-2">
-                      <p className="font-semibold text-foreground">References</p>
-                      <ul className="space-y-0.5 text-muted-foreground">
-                        {selectedKpi.references.map((ref) => (
-                          <li key={ref}>{ref}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {selectedKpi.id === "estimated-contribution" && data.contribution.missingCostDishDetails.length > 0 && (
-                    <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
-                      <span className="font-medium text-foreground">
-                        Missing dish material costs ({data.contribution.missingCostDishDetails.length})
-                      </span>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="cursor-pointer"
-                        onClick={() => setMissingDishesOpen(true)}
-                      >
-                        View missing dishes
-                      </Button>
-                    </div>
-                  )}
-                  {selectedKpi.id === "total-sales" && (
-                    <>
-                      <div className="space-y-1.5 border-t border-border/60 pt-2">
-                        <p className="font-semibold text-foreground">Understanding the calculation</p>
-                        <div className="space-y-1 text-muted-foreground">
-                          <p>
-                            <span className="font-medium text-foreground">Tax Collected (+):</span> GST collected from customers is added to Net Sales to arrive at the GST-inclusive sales value.
-                          </p>
-                          <p>
-                            <span className="font-medium text-foreground">Discounts Applied (−):</span> Discounts reduce the amount payable by customers, so they are deducted from sales.
-                          </p>
-                          <p>
-                            <span className="font-medium text-foreground">Charges &amp; Round-off (+/−):</span> Additional charges increase the bill, while round-off adjustments may increase or decrease the final amount. These adjustments are reflected in the order total.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="space-y-1.5 border-t border-border/60 pt-2">
-                        <p className="font-semibold text-foreground">Why some values are excluded</p>
-                        <div className="space-y-1 text-muted-foreground">
-                          <p>
-                            <span className="font-medium text-foreground">Cancelled Invoice Value:</span> Cancelled orders are excluded from successful sales and tracked separately. If food prepared for a cancelled order is discarded, its actual wastage cost should be recorded separately in the Wastage page. The cancelled invoice value itself is not the wastage value.
-                          </p>
-                          <p>
-                            <span className="font-medium text-foreground">Complimentary Value:</span> Complimentary orders are excluded from realized sales and order counts, and are tracked separately so they do not overstate revenue.
-                          </p>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
+                ))}
               </div>
-          ) : null}
+            </div>
+
+            {selectedKpi.missingInputs.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="font-semibold text-destructive">Missing / Incomplete Inputs</h4>
+                <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                  {selectedKpi.missingInputs.map((msg) => (
+                    <li key={msg}>{msg}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="space-y-2 rounded-lg border border-border/80 bg-muted/40 p-3 text-xs">
+              <div className="space-y-1">
+                <p className="font-semibold text-foreground">How this is calculated</p>
+                <p className="text-muted-foreground">{selectedKpi.howCalculated}</p>
+              </div>
+              {selectedKpi.references.length > 0 && (
+                <div className="space-y-1 border-t border-border/60 pt-2">
+                  <p className="font-semibold text-foreground">References</p>
+                  <ul className="space-y-0.5 text-muted-foreground">
+                    {selectedKpi.references.map((ref) => (
+                      <li key={ref}>{ref}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {selectedKpi.id === "estimated-contribution" && data.contribution.missingCostDishDetails.length > 0 && (
+                <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
+                  <span className="font-medium text-foreground">
+                    Missing dish material costs ({data.contribution.missingCostDishDetails.length})
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="cursor-pointer"
+                    onClick={() => setMissingDishesOpen(true)}
+                  >
+                    View missing dishes
+                  </Button>
+                </div>
+              )}
+              {selectedKpi.id === "total-sales" && (
+                <>
+                  <div className="space-y-1.5 border-t border-border/60 pt-2">
+                    <p className="font-semibold text-foreground">Understanding the calculation</p>
+                    <div className="space-y-1 text-muted-foreground">
+                      <p>
+                        <span className="font-medium text-foreground">Tax Collected (+):</span> GST collected from customers is added to Net Sales to arrive at the GST-inclusive sales value.
+                      </p>
+                      <p>
+                        <span className="font-medium text-foreground">Discounts Applied (−):</span> Discounts reduce the amount payable by customers, so they are deducted from sales.
+                      </p>
+                      <p>
+                        <span className="font-medium text-foreground">Charges &amp; Round-off (+/−):</span> Additional charges increase the bill, while round-off adjustments may increase or decrease the final amount. These adjustments are reflected in the order total.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5 border-t border-border/60 pt-2">
+                    <p className="font-semibold text-foreground">Why some values are excluded</p>
+                    <div className="space-y-1 text-muted-foreground">
+                      <p>
+                        <span className="font-medium text-foreground">Cancelled Invoice Value:</span> Cancelled orders are excluded from successful sales and tracked separately. If food prepared for a cancelled order is discarded, its actual wastage cost should be recorded separately in the Wastage page. The cancelled invoice value itself is not the wastage value.
+                      </p>
+                      <p>
+                        <span className="font-medium text-foreground">Complimentary Value:</span> Complimentary orders are excluded from realized sales and order counts, and are tracked separately so they do not overstate revenue.
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        ) : null}
       </DetailDrawer>
 
       <Dialog open={missingDishesOpen} onOpenChange={setMissingDishesOpen}>
-        <DialogContent className="w-[92vw] max-w-4xl sm:max-w-4xl max-h-[82vh] flex flex-col">
+        <DialogContent size="xl" className="max-h-[82vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>
               Missing Dish Material Costs ({data.contribution.missingCostDishDetails.length})
@@ -556,6 +601,16 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
           </div>
         </DialogContent>
       </Dialog>
+
+      <KpiHistoryModal
+        open={historyKpi !== null}
+        onOpenChange={(open) => {
+          if (!open) setHistoryKpi(null);
+        }}
+        kpiKey={historyKpi?.key ?? null}
+        kpiTitle={historyKpi?.title ?? ""}
+        isCurrency={historyKpi?.isCurrency ?? true}
+      />
     </>
   );
 }
