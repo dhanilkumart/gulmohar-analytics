@@ -1,0 +1,2800 @@
+commit fa9394c6dab07d0f9f8d1167bc806a7a6ef28b37
+Author: Dhanil Kumar <7122827+dhanilkumart@users.noreply.github.com>
+Date:   Fri Nov 27 10:57:18 2026 +0530
+
+    Restore Prisma schema documentation and formatting
+
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index 28caa98..95493aa 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -1,89 +1,107 @@
+-generator client {
+-  provider = "prisma-client-js"
+-}
+-
+ datasource db {
+   provider = "postgresql"
+   url      = env("DATABASE_URL")
+ }
+ 
++generator client {
++  provider = "prisma-client-js"
++}
++
++// =============================================================================
++// 1. Organization & Outlet Core
++// =============================================================================
++
+ model Organization {
+-  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  code             String            @unique
+-  name             String
+-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  breakageItems    BreakageItem[]
+-  breakageReasons  BreakageReason[]
++  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  code      String   @unique // e.g. "AG"
++  name      String   // e.g. "Ashirvad Gulmohar"
++  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlets          Outlet[]
++  users            UserAccount[]
+   categories       Category[]
++  products         Product[]
+   ingredients      Ingredient[]
+-  outlets          Outlet[]
+   preparationItems PreparationItem[]
+-  products         Product[]
+-  users            UserAccount[]
++  breakageItems    BreakageItem[]
+   wastageReasons   WastageReason[]
++  breakageReasons  BreakageReason[]
+ 
+   @@map("organizations")
+ }
+ 
+ model Outlet {
+-  id              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId  String                 @map("organization_id") @db.Uuid
+-  code            String                 @unique
+-  name            String
+-  city            String
+-  address         String?
+-  timezone        String                 @default("Asia/Kolkata")
+-  petpoojaRestId  String?                @unique @map("petpooja_rest_id")
+-  isActive        Boolean                @default(true) @map("is_active")
+-  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt       DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  breakageRecords BreakageRecord[]
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  code           String   @unique // e.g. "KOZ-001", "KOZ-002", "BLR-001"
++  name           String   // e.g. "Ashirvad Gulmohar - Kozhikode 1"
++  city           String   // Informational: e.g. "Kozhikode"
++  address        String?
++  timezone       String   @default("Asia/Kolkata")
++  petpoojaRestId String?  @unique @map("petpooja_rest_id") // Nullable, verified production ID only
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  userAssignments UserOutletAssignment[]
+   departments     Department[]
+   employees       Employee[]
+   productSettings OutletProductSetting[]
+-  organization    Organization           @relation(fields: [organizationId], references: [id])
+   preparationLogs PreparationLog[]
+-  salesOrders     SalesOrder[]
+-  userAssignments UserOutletAssignment[]
+   wastageRecords  WastageRecord[]
++  breakageRecords BreakageRecord[]
++  salesOrders     SalesOrder[]
+ 
+   @@index([organizationId])
+   @@map("outlets")
+ }
+ 
++// =============================================================================
++// 2. Authentication & Outlet Assignments
++// =============================================================================
++
++enum AppRole {
++  ADMIN    @map("admin")
++  MANAGER  @map("manager")
++  OPERATOR @map("operator")
++}
++
+ model UserAccount {
+-  id                  String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId      String                 @map("organization_id") @db.Uuid
+-  username            String                 @unique
+-  passwordHash        String                 @map("password_hash")
+-  role                AppRole
+-  displayName         String                 @map("display_name")
+-  isActive            Boolean                @default(true) @map("is_active")
+-  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  recordedBreakage    BreakageRecord[]       @relation("BreakageRecordedBy")
+-  recordedPreparation PreparationLog[]       @relation("PreparationRecordedBy")
+-  organization        Organization           @relation(fields: [organizationId], references: [id])
+-  outletAssignments   UserOutletAssignment[]
+-  sessions            UserSession[]
+-  recordedWastage     WastageRecord[]        @relation("WastageRecordedBy")
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  username       String   @unique // e.g. "admin", "mgr-kozhikode", "op-koz-001"
++  passwordHash   String   @map("password_hash")
++  role           AppRole
++  displayName    String   @map("display_name")
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization      Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  outletAssignments UserOutletAssignment[]
++  sessions          UserSession[]
++  recordedPreparation PreparationLog[]     @relation("PreparationRecordedBy")
++  recordedWastage   WastageRecord[]        @relation("WastageRecordedBy")
++  recordedBreakage  BreakageRecord[]       @relation("BreakageRecordedBy")
+ 
+   @@index([organizationId])
+   @@map("user_accounts")
+ }
+ 
+ model UserSession {
+-  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  userId           String      @map("user_id") @db.Uuid
+-  sessionTokenHash String      @unique @map("session_token_hash")
+-  ipAddress        String?     @map("ip_address")
+-  userAgent        String?     @map("user_agent")
+-  expiresAt        DateTime    @map("expires_at") @db.Timestamptz(6)
+-  revokedAt        DateTime?   @map("revoked_at") @db.Timestamptz(6)
+-  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+-  lastActiveAt     DateTime    @default(now()) @map("last_active_at") @db.Timestamptz(6)
+-  user             UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
++  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  userId       String    @map("user_id") @db.Uuid
++  sessionTokenHash String @unique @map("session_token_hash") // SHA-256 hash of token/session id
++  ipAddress    String?   @map("ip_address")
++  userAgent    String?   @map("user_agent")
++  expiresAt    DateTime  @map("expires_at") @db.Timestamptz
++  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz
++  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
++  lastActiveAt DateTime  @default(now()) @map("last_active_at") @db.Timestamptz
++
++  user UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+ 
+   @@index([userId])
+   @@index([sessionTokenHash])
+@@ -92,25 +110,27 @@ model UserSession {
+ }
+ 
+ model LoginAttempt {
+-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  identifier     String    @unique
+-  attempts       Int       @default(1)
+-  lockUntil      DateTime? @map("lock_until") @db.Timestamptz(6)
+-  firstAttemptAt DateTime  @default(now()) @map("first_attempt_at") @db.Timestamptz(6)
+-  lastAttemptAt  DateTime  @default(now()) @map("last_attempt_at") @db.Timestamptz(6)
+-
++  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  identifier String   // e.g. "ip:192.168.1.1" or "user:admin"
++  attempts   Int      @default(1)
++  lockUntil  DateTime? @map("lock_until") @db.Timestamptz
++  firstAttemptAt DateTime @default(now()) @map("first_attempt_at") @db.Timestamptz
++  lastAttemptAt  DateTime @default(now()) @map("last_attempt_at") @db.Timestamptz
++
++  @@unique([identifier])
+   @@index([identifier])
+   @@map("login_attempts")
+ }
+ 
+ model UserOutletAssignment {
+-  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  userId    String      @map("user_id") @db.Uuid
+-  outletId  String      @map("outlet_id") @db.Uuid
+-  isDefault Boolean     @default(false) @map("is_default")
+-  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+-  outlet    Outlet      @relation(fields: [outletId], references: [id], onDelete: Cascade)
+-  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
++  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  userId    String   @map("user_id") @db.Uuid
++  outletId  String   @map("outlet_id") @db.Uuid
++  isDefault Boolean  @default(false) @map("is_default")
++  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
++
++  user   UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
++  outlet Outlet      @relation(fields: [outletId], references: [id], onDelete: Cascade)
+ 
+   @@unique([userId, outletId])
+   @@index([userId])
+@@ -118,21 +138,26 @@ model UserOutletAssignment {
+   @@map("user_outlet_assignments")
+ }
+ 
++// =============================================================================
++// 3. Outlet-Specific Departments & Employee Master (Decoupled from Users)
++// =============================================================================
++
+ model Department {
+-  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId           String            @map("outlet_id") @db.Uuid
+-  departmentCode     String            @map("department_code")
+-  name               String
+-  benchmarkHeadcount Int               @default(0) @map("benchmark_headcount")
+-  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  isActive           Boolean           @default(true) @map("is_active")
+-  breakageRecords    BreakageRecord[]
+-  outlet             Outlet            @relation(fields: [outletId], references: [id])
+-  employees          Employee[]
+-  preparationItems   PreparationItem[]
+-  preparationLogs    PreparationLog[]
+-  wastageRecords     WastageRecord[]
++  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId           String   @map("outlet_id") @db.Uuid
++  departmentCode     String   @map("department_code") // e.g. "D01", "D02"
++  name               String   // e.g. "Kitchen", "Service", "Cleaning"
++  benchmarkHeadcount Int      @default(0) @map("benchmark_headcount")
++  isActive           Boolean  @default(true) @map("is_active")
++  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet           Outlet            @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  employees        Employee[]
++  breakageRecords  BreakageRecord[]
++  preparationItems PreparationItem[]
++  preparationLogs  PreparationLog[]
++  wastageRecords   WastageRecord[]
+ 
+   @@unique([outletId, departmentCode])
+   @@index([outletId])
+@@ -140,18 +165,19 @@ model Department {
+ }
+ 
+ model Employee {
+-  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId         String     @map("outlet_id") @db.Uuid
+-  departmentId     String     @map("department_id") @db.Uuid
+-  employeeCode     String     @map("employee_code")
+-  name             String
+-  role             String
+-  monthlySalary    Decimal    @map("monthly_salary") @db.Decimal(12, 2)
+-  employmentStatus String     @default("active") @map("employment_status")
+-  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  department       Department @relation(fields: [departmentId], references: [id])
+-  outlet           Outlet     @relation(fields: [outletId], references: [id])
++  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId         String   @map("outlet_id") @db.Uuid
++  departmentId     String   @map("department_id") @db.Uuid
++  employeeCode     String   @map("employee_code") // e.g. "E001"
++  name             String   // e.g. "Arun 1"
++  role             String   // e.g. "Cook", "Steward", "Captain"
++  monthlySalary    Decimal  @map("monthly_salary") @db.Decimal(12, 2)
++  employmentStatus String   @default("active") @map("employment_status")
++  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet     Outlet     @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+ 
+   @@unique([outletId, employeeCode])
+   @@index([outletId])
+@@ -159,38 +185,49 @@ model Employee {
+   @@map("employees")
+ }
+ 
++// =============================================================================
++// 4. Organization-Level Menu & Recipe Master with Outlet Overrides
++// =============================================================================
++
+ model Category {
+-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String       @map("organization_id") @db.Uuid
+-  categoryCode   String       @map("category_code")
+-  name           String
+-  displayOrder   Int          @default(0) @map("display_order")
+-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+-  organization   Organization @relation(fields: [organizationId], references: [id])
+-  products       Product[]
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  categoryCode   String   @map("category_code") // e.g. "C01", "C02"
++  name           String   // e.g. "South Indian", "Breads", "Curries"
++  displayOrder   Int      @default(0) @map("display_order")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  products     Product[]
+ 
+   @@unique([organizationId, categoryCode])
+   @@map("categories")
+ }
+ 
++enum PreparationType {
++  BATCH       @map("batch")
++  FRESH_DAILY @map("fresh_daily")
++}
++
+ model Product {
+-  id                  String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId      String                 @map("organization_id") @db.Uuid
+-  categoryId          String                 @map("category_id") @db.Uuid
+-  productCode         String                 @map("product_code")
+-  name                String
+-  defaultSellingPrice Decimal                @map("default_selling_price") @db.Decimal(10, 2)
+-  foodCost            Decimal?               @map("food_cost") @db.Decimal(10, 2)
+-  unit                String                 @default("portion")
+-  preparationType     PreparationType        @default(BATCH) @map("preparation_type")
+-  isActive            Boolean                @default(true) @map("is_active")
+-  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  outletSettings      OutletProductSetting[]
+-  category            Category               @relation(fields: [categoryId], references: [id])
+-  organization        Organization           @relation(fields: [organizationId], references: [id])
+-  recipes             RecipeItem[]
+-  orderItems          SalesOrderItem[]
++  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId      String          @map("organization_id") @db.Uuid
++  categoryId          String          @map("category_id") @db.Uuid
++  productCode         String          @map("product_code") // e.g. "P001", "P009"
++  name                String          // e.g. "Masala Dosa", "Meals"
++  defaultSellingPrice Decimal         @map("default_selling_price") @db.Decimal(10, 2)
++  foodCost            Decimal?        @map("food_cost") @db.Decimal(10, 2) // Nullable, never false zero
++  unit                String          @default("portion") // "portion", "piece", "glass"
++  preparationType     PreparationType @default(BATCH) @map("preparation_type")
++  isActive            Boolean         @default(true) @map("is_active")
++  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  category       Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
++  recipes        RecipeItem[]
++  outletSettings OutletProductSetting[]
++  orderItems     SalesOrderItem[]
+ 
+   @@unique([organizationId, productCode])
+   @@index([organizationId, categoryId])
+@@ -198,29 +235,31 @@ model Product {
+ }
+ 
+ model Ingredient {
+-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String       @map("organization_id") @db.Uuid
+-  ingredientCode String       @map("ingredient_code")
+-  name           String
+-  unit           String
+-  defaultCost    Decimal      @map("default_cost") @db.Decimal(12, 2)
+-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  isActive       Boolean      @default(true) @map("is_active")
+-  organization   Organization @relation(fields: [organizationId], references: [id])
+-  recipeItems    RecipeItem[]
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  ingredientCode String   @map("ingredient_code") // e.g. "I001"
++  name           String   // e.g. "Rice", "Toor Dal", "Ghee"
++  unit           String   // e.g. "kg", "liter"
++  defaultCost    Decimal  @map("default_cost") @db.Decimal(12, 2)
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  recipeItems  RecipeItem[]
+ 
+   @@unique([organizationId, ingredientCode])
+   @@map("ingredients")
+ }
+ 
+ model RecipeItem {
+-  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  productId       String     @map("product_id") @db.Uuid
+-  ingredientId    String     @map("ingredient_id") @db.Uuid
+-  quantityPerUnit Decimal    @map("quantity_per_unit") @db.Decimal(10, 4)
+-  ingredient      Ingredient @relation(fields: [ingredientId], references: [id])
+-  product         Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
++  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  productId       String   @map("product_id") @db.Uuid
++  ingredientId    String   @map("ingredient_id") @db.Uuid
++  quantityPerUnit Decimal  @map("quantity_per_unit") @db.Decimal(10, 4) // e.g. 0.18 kg Rice for Meals
++
++  product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
++  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+ 
+   @@unique([productId, ingredientId])
+   @@index([productId])
+@@ -228,34 +267,40 @@ model RecipeItem {
+ }
+ 
+ model OutletProductSetting {
+-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId       String   @map("outlet_id") @db.Uuid
+-  productId      String   @map("product_id") @db.Uuid
+-  priceOverride  Decimal? @map("price_override") @db.Decimal(10, 2)
+-  isAvailable    Boolean  @default(true) @map("is_available")
+-  petpoojaItemId String?  @map("petpooja_item_id")
+-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  outlet         Outlet   @relation(fields: [outletId], references: [id])
+-  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
++  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId         String   @map("outlet_id") @db.Uuid
++  productId        String   @map("product_id") @db.Uuid
++  priceOverride    Decimal? @map("price_override") @db.Decimal(10, 2) // Nullable; falls back to defaultSellingPrice
++  isAvailable      Boolean  @default(true) @map("is_available")
++  petpoojaItemId   String?  @map("petpooja_item_id") // External POS Item ID mapping per outlet
++  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet  Outlet  @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+ 
+   @@unique([outletId, productId])
+   @@index([outletId])
+   @@map("outlet_product_settings")
+ }
+ 
++// =============================================================================
++// 5. Preparation Items & Operational Logs (Attributed to UserAccount)
++// =============================================================================
++
+ model PreparationItem {
+-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId  String           @map("organization_id") @db.Uuid
+-  departmentId    String?          @map("department_id") @db.Uuid
+-  name            String
+-  code            String
+-  unit            String
+-  standardCost    Decimal?         @map("standard_cost") @db.Decimal(12, 2)
+-  isActive        Boolean          @default(true) @map("is_active")
+-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  department      Department?      @relation(fields: [departmentId], references: [id])
+-  organization    Organization     @relation(fields: [organizationId], references: [id])
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  departmentId   String?  @map("department_id") @db.Uuid // Optional kitchen department
++  name           String   // e.g. "Rice", "Sambar", "Coconut Chutney", "Idli Batter"
++  code           String   // e.g. "PREP-001"
++  unit           String   // e.g. "kg", "litre", "portion"
++  standardCost   Decimal? @map("standard_cost") @db.Decimal(12, 2) // Optional unit preparation/food cost
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  department      Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+   preparationLogs PreparationLog[]
+   wastageRecords  WastageRecord[]
+ 
+@@ -266,20 +311,21 @@ model PreparationItem {
+ }
+ 
+ model PreparationLog {
+-  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId          String          @map("outlet_id") @db.Uuid
+-  preparationItemId String          @map("preparation_item_id") @db.Uuid
+-  departmentId      String?         @map("department_id") @db.Uuid
+-  recordedById      String          @map("recorded_by_id") @db.Uuid
+-  date              DateTime        @db.Date
+-  quantity          Decimal         @db.Decimal(10, 3)
++  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId          String   @map("outlet_id") @db.Uuid
++  preparationItemId String   @map("preparation_item_id") @db.Uuid
++  departmentId      String?  @map("department_id") @db.Uuid
++  recordedById      String   @map("recorded_by_id") @db.Uuid
++  date              DateTime @db.Date
++  quantity          Decimal  @db.Decimal(10, 3) // Prepared quantity
+   notes             String?
+-  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  department        Department?     @relation(fields: [departmentId], references: [id])
+-  outlet            Outlet          @relation(fields: [outletId], references: [id])
+-  preparationItem   PreparationItem @relation(fields: [preparationItemId], references: [id])
+-  recordedBy        UserAccount     @relation("PreparationRecordedBy", fields: [recordedById], references: [id])
++  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet          Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  preparationItem PreparationItem @relation(fields: [preparationItemId], references: [id], onDelete: Restrict)
++  department      Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
++  recordedBy      UserAccount     @relation("PreparationRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+ 
+   @@index([outletId, date])
+   @@index([preparationItemId])
+@@ -288,23 +334,24 @@ model PreparationLog {
+ }
+ 
+ model WastageRecord {
+-  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId          String          @map("outlet_id") @db.Uuid
+-  recordedById      String          @map("recorded_by_id") @db.Uuid
+-  date              DateTime        @db.Date
+-  wastedQuantity    Decimal         @map("wasted_quantity") @db.Decimal(10, 3)
+-  estimatedCost     Decimal?        @map("estimated_cost") @db.Decimal(12, 2)
+-  reason            String
++  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId          String   @map("outlet_id") @db.Uuid
++  preparationItemId String   @map("preparation_item_id") @db.Uuid
++  departmentId      String?  @map("department_id") @db.Uuid
++  recordedById      String   @map("recorded_by_id") @db.Uuid // Strict FK to user_accounts.id
++  date              DateTime @db.Date
++  wastedQuantity    Decimal  @map("wasted_quantity") @db.Decimal(10, 3)
++  unitCost          Decimal? @map("unit_cost") @db.Decimal(12, 2) // Server-populated, nullable if not configured
++  estimatedCost     Decimal? @map("estimated_cost") @db.Decimal(12, 2) // Server-computed (wastedQuantity * unitCost)
++  reason            String   // e.g. "Over-preparation", "End-of-day unsold", "Spoilage"
+   notes             String?
+-  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  departmentId      String?         @map("department_id") @db.Uuid
+-  preparationItemId String          @map("preparation_item_id") @db.Uuid
+-  unitCost          Decimal?        @map("unit_cost") @db.Decimal(12, 2)
+-  department        Department?     @relation(fields: [departmentId], references: [id])
+-  outlet            Outlet          @relation(fields: [outletId], references: [id])
+-  preparationItem   PreparationItem @relation(fields: [preparationItemId], references: [id])
+-  recordedBy        UserAccount     @relation("WastageRecordedBy", fields: [recordedById], references: [id])
++  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet          Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  preparationItem PreparationItem @relation(fields: [preparationItemId], references: [id], onDelete: Restrict)
++  department      Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
++  recordedBy      UserAccount     @relation("WastageRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+ 
+   @@index([outletId, date])
+   @@index([preparationItemId])
+@@ -313,22 +360,23 @@ model WastageRecord {
+ }
+ 
+ model BreakageRecord {
+-  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId     String      @map("outlet_id") @db.Uuid
+-  departmentId String      @map("department_id") @db.Uuid
+-  recordedById String      @map("recorded_by_id") @db.Uuid
+-  date         DateTime    @db.Date
+-  item         String
+-  brokenQty    Int         @map("broken_qty")
+-  unitCost     Decimal?    @map("unit_cost") @db.Decimal(12, 2)
+-  totalCost    Decimal?    @map("total_cost") @db.Decimal(12, 2)
+-  reason       String
++  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId     String   @map("outlet_id") @db.Uuid
++  departmentId String   @map("department_id") @db.Uuid // Strict FK to departments.id
++  recordedById String   @map("recorded_by_id") @db.Uuid // Strict FK to user_accounts.id
++  date         DateTime @db.Date
++  item         String   // e.g. "Cup", "Dinner Plate", "Glass"
++  brokenQty    Int      @map("broken_qty")
++  unitCost     Decimal? @map("unit_cost") @db.Decimal(12, 2) // Server-populated, nullable if no replacement cost master exists
++  totalCost    Decimal? @map("total_cost") @db.Decimal(12, 2) // Server-computed, nullable
++  reason       String   // e.g. "Handling damage", "Dropped"
+   notes        String?
+-  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  department   Department  @relation(fields: [departmentId], references: [id])
+-  outlet       Outlet      @relation(fields: [outletId], references: [id])
+-  recordedBy   UserAccount @relation("BreakageRecordedBy", fields: [recordedById], references: [id])
++  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet     Outlet      @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  department Department  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
++  recordedBy UserAccount @relation("BreakageRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+ 
+   @@index([outletId, date])
+   @@index([departmentId])
+@@ -337,16 +385,17 @@ model BreakageRecord {
+ }
+ 
+ model BreakageItem {
+-  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId  String       @map("organization_id") @db.Uuid
+-  code            String
+-  name            String
+-  category        String       @default("Tableware")
+-  replacementCost Decimal?     @map("replacement_cost") @db.Decimal(12, 2)
+-  isActive        Boolean      @default(true) @map("is_active")
+-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  organization    Organization @relation(fields: [organizationId], references: [id])
++  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId  String   @map("organization_id") @db.Uuid
++  code            String   // e.g. "BRK-001"
++  name            String   // e.g. "Dinner Plate", "Water Glass", "Tea Cup"
++  category        String   @default("Tableware") // "Tableware", "Glassware", "Cutlery", "Kitchenware"
++  replacementCost Decimal? @map("replacement_cost") @db.Decimal(12, 2)
++  isActive        Boolean  @default(true) @map("is_active")
++  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+ 
+   @@unique([organizationId, code])
+   @@index([organizationId])
+@@ -354,16 +403,17 @@ model BreakageItem {
+ }
+ 
+ model WastageReason {
+-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String       @map("organization_id") @db.Uuid
+-  code           String
+-  label          String
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  code           String   // e.g. "WR-01"
++  label          String   // e.g. "Overproduction", "Spoilage", "Quality Issue"
+   description    String?
+-  displayOrder   Int          @default(0) @map("display_order")
+-  isActive       Boolean      @default(true) @map("is_active")
+-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  organization   Organization @relation(fields: [organizationId], references: [id])
++  displayOrder   Int      @default(0) @map("display_order")
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+ 
+   @@unique([organizationId, code])
+   @@index([organizationId])
+@@ -371,39 +421,45 @@ model WastageReason {
+ }
+ 
+ model BreakageReason {
+-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String       @map("organization_id") @db.Uuid
+-  code           String
+-  label          String
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  code           String   // e.g. "BR-01"
++  label          String   // e.g. "Dropped", "Cracked", "Handling damage"
+   description    String?
+-  displayOrder   Int          @default(0) @map("display_order")
+-  isActive       Boolean      @default(true) @map("is_active")
+-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+-  organization   Organization @relation(fields: [organizationId], references: [id])
++  displayOrder   Int      @default(0) @map("display_order")
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+ 
+   @@unique([organizationId, code])
+   @@index([organizationId])
+   @@map("breakage_reasons")
+ }
+ 
++// =============================================================================
++// 6. Normalized POS Sales Orders & Items
++// =============================================================================
++
+ model SalesOrder {
+-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId        String           @map("outlet_id") @db.Uuid
+-  petpoojaOrderId String           @map("petpooja_order_id")
+-  orderDate       DateTime         @map("order_date") @db.Date
+-  orderedAt       DateTime         @map("ordered_at") @db.Timestamptz(6)
+-  orderType       String           @map("order_type")
+-  coreTotal       Decimal?         @map("core_total") @db.Decimal(12, 2)
+-  taxTotal        Decimal?         @map("tax_total") @db.Decimal(12, 2)
+-  discountTotal   Decimal?         @map("discount_total") @db.Decimal(12, 2)
+-  totalAmount     Decimal?         @map("total_amount") @db.Decimal(12, 2)
+-  financialStatus String           @default("pending") @map("financial_status")
+-  matchingStatus  String           @default("unmatched") @map("matching_status")
+-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+-  status          String           @default("Success")
+-  items           SalesOrderItem[]
+-  outlet          Outlet           @relation(fields: [outletId], references: [id])
++  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId        String   @map("outlet_id") @db.Uuid
++  petpoojaOrderId String   @map("petpooja_order_id")
++  orderDate       DateTime @map("order_date") @db.Date
++  orderedAt       DateTime @map("ordered_at") @db.Timestamptz
++  orderType       String   @map("order_type") // DineIn, Delivery, Takeaway
++  status          String   @default("Success") // Petpooja order status: "Success", "Cancelled"
++  coreTotal       Decimal? @map("core_total") @db.Decimal(12, 2)
++  taxTotal        Decimal? @map("tax_total") @db.Decimal(12, 2)
++  discountTotal   Decimal? @map("discount_total") @db.Decimal(12, 2)
++  totalAmount     Decimal? @map("total_amount") @db.Decimal(12, 2)
++  financialStatus String   @default("pending") @map("financial_status")
++  matchingStatus  String   @default("unmatched") @map("matching_status")
++  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
++
++  outlet Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  items  SalesOrderItem[]
+ 
+   @@unique([outletId, petpoojaOrderId])
+   @@index([outletId, orderDate])
+@@ -411,30 +467,20 @@ model SalesOrder {
+ }
+ 
+ model SalesOrderItem {
+-  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  salesOrderId String     @map("sales_order_id") @db.Uuid
+-  productId    String?    @map("product_id") @db.Uuid
+-  itemName     String     @map("item_name")
+-  quantity     Decimal    @db.Decimal(10, 3)
+-  unitPrice    Decimal    @map("unit_price") @db.Decimal(10, 2)
+-  totalAmount  Decimal    @map("total_amount") @db.Decimal(12, 2)
+-  itemTax      Decimal?   @map("item_tax") @db.Decimal(10, 2)
+-  itemDiscount Decimal?   @map("item_discount") @db.Decimal(10, 2)
+-  product      Product?   @relation(fields: [productId], references: [id])
+-  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
++  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  salesOrderId String   @map("sales_order_id") @db.Uuid
++  productId    String?  @map("product_id") @db.Uuid // Nullable if unmatched to master
++  itemName     String   @map("item_name")
++  quantity     Decimal  @db.Decimal(10, 3)
++  unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
++  totalAmount  Decimal  @map("total_amount") @db.Decimal(12, 2)
++  itemTax      Decimal? @map("item_tax") @db.Decimal(10, 2)
++  itemDiscount Decimal? @map("item_discount") @db.Decimal(10, 2)
++
++  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
++  product    Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+ 
+   @@index([salesOrderId])
+   @@index([productId])
+   @@map("sales_order_items")
+ }
+-
+-enum AppRole {
+-  ADMIN    @map("admin")
+-  MANAGER  @map("manager")
+-  OPERATOR @map("operator")
+-}
+-
+-enum PreparationType {
+-  BATCH       @map("batch")
+-  FRESH_DAILY @map("fresh_daily")
+-}
+
+commit a7b244fc2f24aa7bfa9b3e49ac11ec85878acdeb
+Author: Dhanil Kumar <7122827+dhanilkumart@users.noreply.github.com>
+Date:   Fri Nov 27 10:35:40 2026 +0530
+
+    Implement Petpooja daily sync worker
+
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index 95493aa..28caa98 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -1,107 +1,89 @@
+-datasource db {
+-  provider = "postgresql"
+-  url      = env("DATABASE_URL")
+-}
+-
+ generator client {
+   provider = "prisma-client-js"
+ }
+ 
+-// =============================================================================
+-// 1. Organization & Outlet Core
+-// =============================================================================
++datasource db {
++  provider = "postgresql"
++  url      = env("DATABASE_URL")
++}
+ 
+ model Organization {
+-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  code      String   @unique // e.g. "AG"
+-  name      String   // e.g. "Ashirvad Gulmohar"
+-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  outlets          Outlet[]
+-  users            UserAccount[]
++  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  code             String            @unique
++  name             String
++  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
++  breakageItems    BreakageItem[]
++  breakageReasons  BreakageReason[]
+   categories       Category[]
+-  products         Product[]
+   ingredients      Ingredient[]
++  outlets          Outlet[]
+   preparationItems PreparationItem[]
+-  breakageItems    BreakageItem[]
++  products         Product[]
++  users            UserAccount[]
+   wastageReasons   WastageReason[]
+-  breakageReasons  BreakageReason[]
+ 
+   @@map("organizations")
+ }
+ 
+ model Outlet {
+-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String   @map("organization_id") @db.Uuid
+-  code           String   @unique // e.g. "KOZ-001", "KOZ-002", "BLR-001"
+-  name           String   // e.g. "Ashirvad Gulmohar - Kozhikode 1"
+-  city           String   // Informational: e.g. "Kozhikode"
+-  address        String?
+-  timezone       String   @default("Asia/Kolkata")
+-  petpoojaRestId String?  @unique @map("petpooja_rest_id") // Nullable, verified production ID only
+-  isActive       Boolean  @default(true) @map("is_active")
+-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+-  userAssignments UserOutletAssignment[]
++  id              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId  String                 @map("organization_id") @db.Uuid
++  code            String                 @unique
++  name            String
++  city            String
++  address         String?
++  timezone        String                 @default("Asia/Kolkata")
++  petpoojaRestId  String?                @unique @map("petpooja_rest_id")
++  isActive        Boolean                @default(true) @map("is_active")
++  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt       DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
++  breakageRecords BreakageRecord[]
+   departments     Department[]
+   employees       Employee[]
+   productSettings OutletProductSetting[]
++  organization    Organization           @relation(fields: [organizationId], references: [id])
+   preparationLogs PreparationLog[]
+-  wastageRecords  WastageRecord[]
+-  breakageRecords BreakageRecord[]
+   salesOrders     SalesOrder[]
++  userAssignments UserOutletAssignment[]
++  wastageRecords  WastageRecord[]
+ 
+   @@index([organizationId])
+   @@map("outlets")
+ }
+ 
+-// =============================================================================
+-// 2. Authentication & Outlet Assignments
+-// =============================================================================
+-
+-enum AppRole {
+-  ADMIN    @map("admin")
+-  MANAGER  @map("manager")
+-  OPERATOR @map("operator")
+-}
+-
+ model UserAccount {
+-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String   @map("organization_id") @db.Uuid
+-  username       String   @unique // e.g. "admin", "mgr-kozhikode", "op-koz-001"
+-  passwordHash   String   @map("password_hash")
+-  role           AppRole
+-  displayName    String   @map("display_name")
+-  isActive       Boolean  @default(true) @map("is_active")
+-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  organization      Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+-  outletAssignments UserOutletAssignment[]
+-  sessions          UserSession[]
+-  recordedPreparation PreparationLog[]     @relation("PreparationRecordedBy")
+-  recordedWastage   WastageRecord[]        @relation("WastageRecordedBy")
+-  recordedBreakage  BreakageRecord[]       @relation("BreakageRecordedBy")
++  id                  String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId      String                 @map("organization_id") @db.Uuid
++  username            String                 @unique
++  passwordHash        String                 @map("password_hash")
++  role                AppRole
++  displayName         String                 @map("display_name")
++  isActive            Boolean                @default(true) @map("is_active")
++  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
++  recordedBreakage    BreakageRecord[]       @relation("BreakageRecordedBy")
++  recordedPreparation PreparationLog[]       @relation("PreparationRecordedBy")
++  organization        Organization           @relation(fields: [organizationId], references: [id])
++  outletAssignments   UserOutletAssignment[]
++  sessions            UserSession[]
++  recordedWastage     WastageRecord[]        @relation("WastageRecordedBy")
+ 
+   @@index([organizationId])
+   @@map("user_accounts")
+ }
+ 
+ model UserSession {
+-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  userId       String    @map("user_id") @db.Uuid
+-  sessionTokenHash String @unique @map("session_token_hash") // SHA-256 hash of token/session id
+-  ipAddress    String?   @map("ip_address")
+-  userAgent    String?   @map("user_agent")
+-  expiresAt    DateTime  @map("expires_at") @db.Timestamptz
+-  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz
+-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+-  lastActiveAt DateTime  @default(now()) @map("last_active_at") @db.Timestamptz
+-
+-  user UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
++  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  userId           String      @map("user_id") @db.Uuid
++  sessionTokenHash String      @unique @map("session_token_hash")
++  ipAddress        String?     @map("ip_address")
++  userAgent        String?     @map("user_agent")
++  expiresAt        DateTime    @map("expires_at") @db.Timestamptz(6)
++  revokedAt        DateTime?   @map("revoked_at") @db.Timestamptz(6)
++  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
++  lastActiveAt     DateTime    @default(now()) @map("last_active_at") @db.Timestamptz(6)
++  user             UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+ 
+   @@index([userId])
+   @@index([sessionTokenHash])
+@@ -110,27 +92,25 @@ model UserSession {
+ }
+ 
+ model LoginAttempt {
+-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  identifier String   // e.g. "ip:192.168.1.1" or "user:admin"
+-  attempts   Int      @default(1)
+-  lockUntil  DateTime? @map("lock_until") @db.Timestamptz
+-  firstAttemptAt DateTime @default(now()) @map("first_attempt_at") @db.Timestamptz
+-  lastAttemptAt  DateTime @default(now()) @map("last_attempt_at") @db.Timestamptz
+-
+-  @@unique([identifier])
++  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  identifier     String    @unique
++  attempts       Int       @default(1)
++  lockUntil      DateTime? @map("lock_until") @db.Timestamptz(6)
++  firstAttemptAt DateTime  @default(now()) @map("first_attempt_at") @db.Timestamptz(6)
++  lastAttemptAt  DateTime  @default(now()) @map("last_attempt_at") @db.Timestamptz(6)
++
+   @@index([identifier])
+   @@map("login_attempts")
+ }
+ 
+ model UserOutletAssignment {
+-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  userId    String   @map("user_id") @db.Uuid
+-  outletId  String   @map("outlet_id") @db.Uuid
+-  isDefault Boolean  @default(false) @map("is_default")
+-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+-
+-  user   UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+-  outlet Outlet      @relation(fields: [outletId], references: [id], onDelete: Cascade)
++  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  userId    String      @map("user_id") @db.Uuid
++  outletId  String      @map("outlet_id") @db.Uuid
++  isDefault Boolean     @default(false) @map("is_default")
++  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
++  outlet    Outlet      @relation(fields: [outletId], references: [id], onDelete: Cascade)
++  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+ 
+   @@unique([userId, outletId])
+   @@index([userId])
+@@ -138,26 +118,21 @@ model UserOutletAssignment {
+   @@map("user_outlet_assignments")
+ }
+ 
+-// =============================================================================
+-// 3. Outlet-Specific Departments & Employee Master (Decoupled from Users)
+-// =============================================================================
+-
+ model Department {
+-  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId           String   @map("outlet_id") @db.Uuid
+-  departmentCode     String   @map("department_code") // e.g. "D01", "D02"
+-  name               String   // e.g. "Kitchen", "Service", "Cleaning"
+-  benchmarkHeadcount Int      @default(0) @map("benchmark_headcount")
+-  isActive           Boolean  @default(true) @map("is_active")
+-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  outlet           Outlet            @relation(fields: [outletId], references: [id], onDelete: Restrict)
+-  employees        Employee[]
+-  breakageRecords  BreakageRecord[]
+-  preparationItems PreparationItem[]
+-  preparationLogs  PreparationLog[]
+-  wastageRecords   WastageRecord[]
++  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId           String            @map("outlet_id") @db.Uuid
++  departmentCode     String            @map("department_code")
++  name               String
++  benchmarkHeadcount Int               @default(0) @map("benchmark_headcount")
++  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
++  isActive           Boolean           @default(true) @map("is_active")
++  breakageRecords    BreakageRecord[]
++  outlet             Outlet            @relation(fields: [outletId], references: [id])
++  employees          Employee[]
++  preparationItems   PreparationItem[]
++  preparationLogs    PreparationLog[]
++  wastageRecords     WastageRecord[]
+ 
+   @@unique([outletId, departmentCode])
+   @@index([outletId])
+@@ -165,19 +140,18 @@ model Department {
+ }
+ 
+ model Employee {
+-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId         String   @map("outlet_id") @db.Uuid
+-  departmentId     String   @map("department_id") @db.Uuid
+-  employeeCode     String   @map("employee_code") // e.g. "E001"
+-  name             String   // e.g. "Arun 1"
+-  role             String   // e.g. "Cook", "Steward", "Captain"
+-  monthlySalary    Decimal  @map("monthly_salary") @db.Decimal(12, 2)
+-  employmentStatus String   @default("active") @map("employment_status")
+-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  outlet     Outlet     @relation(fields: [outletId], references: [id], onDelete: Restrict)
+-  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
++  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId         String     @map("outlet_id") @db.Uuid
++  departmentId     String     @map("department_id") @db.Uuid
++  employeeCode     String     @map("employee_code")
++  name             String
++  role             String
++  monthlySalary    Decimal    @map("monthly_salary") @db.Decimal(12, 2)
++  employmentStatus String     @default("active") @map("employment_status")
++  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
++  department       Department @relation(fields: [departmentId], references: [id])
++  outlet           Outlet     @relation(fields: [outletId], references: [id])
+ 
+   @@unique([outletId, employeeCode])
+   @@index([outletId])
+@@ -185,49 +159,38 @@ model Employee {
+   @@map("employees")
+ }
+ 
+-// =============================================================================
+-// 4. Organization-Level Menu & Recipe Master with Outlet Overrides
+-// =============================================================================
+-
+ model Category {
+-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String   @map("organization_id") @db.Uuid
+-  categoryCode   String   @map("category_code") // e.g. "C01", "C02"
+-  name           String   // e.g. "South Indian", "Breads", "Curries"
+-  displayOrder   Int      @default(0) @map("display_order")
+-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+-
+-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+-  products     Product[]
++  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String       @map("organization_id") @db.Uuid
++  categoryCode   String       @map("category_code")
++  name           String
++  displayOrder   Int          @default(0) @map("display_order")
++  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
++  organization   Organization @relation(fields: [organizationId], references: [id])
++  products       Product[]
+ 
+   @@unique([organizationId, categoryCode])
+   @@map("categories")
+ }
+ 
+-enum PreparationType {
+-  BATCH       @map("batch")
+-  FRESH_DAILY @map("fresh_daily")
+-}
+-
+ model Product {
+-  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId      String          @map("organization_id") @db.Uuid
+-  categoryId          String          @map("category_id") @db.Uuid
+-  productCode         String          @map("product_code") // e.g. "P001", "P009"
+-  name                String          // e.g. "Masala Dosa", "Meals"
+-  defaultSellingPrice Decimal         @map("default_selling_price") @db.Decimal(10, 2)
+-  foodCost            Decimal?        @map("food_cost") @db.Decimal(10, 2) // Nullable, never false zero
+-  unit                String          @default("portion") // "portion", "piece", "glass"
+-  preparationType     PreparationType @default(BATCH) @map("preparation_type")
+-  isActive            Boolean         @default(true) @map("is_active")
+-  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+-  category       Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+-  recipes        RecipeItem[]
+-  outletSettings OutletProductSetting[]
+-  orderItems     SalesOrderItem[]
++  id                  String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId      String                 @map("organization_id") @db.Uuid
++  categoryId          String                 @map("category_id") @db.Uuid
++  productCode         String                 @map("product_code")
++  name                String
++  defaultSellingPrice Decimal                @map("default_selling_price") @db.Decimal(10, 2)
++  foodCost            Decimal?               @map("food_cost") @db.Decimal(10, 2)
++  unit                String                 @default("portion")
++  preparationType     PreparationType        @default(BATCH) @map("preparation_type")
++  isActive            Boolean                @default(true) @map("is_active")
++  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
++  outletSettings      OutletProductSetting[]
++  category            Category               @relation(fields: [categoryId], references: [id])
++  organization        Organization           @relation(fields: [organizationId], references: [id])
++  recipes             RecipeItem[]
++  orderItems          SalesOrderItem[]
+ 
+   @@unique([organizationId, productCode])
+   @@index([organizationId, categoryId])
+@@ -235,31 +198,29 @@ model Product {
+ }
+ 
+ model Ingredient {
+-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String   @map("organization_id") @db.Uuid
+-  ingredientCode String   @map("ingredient_code") // e.g. "I001"
+-  name           String   // e.g. "Rice", "Toor Dal", "Ghee"
+-  unit           String   // e.g. "kg", "liter"
+-  defaultCost    Decimal  @map("default_cost") @db.Decimal(12, 2)
+-  isActive       Boolean  @default(true) @map("is_active")
+-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+-  recipeItems  RecipeItem[]
++  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String       @map("organization_id") @db.Uuid
++  ingredientCode String       @map("ingredient_code")
++  name           String
++  unit           String
++  defaultCost    Decimal      @map("default_cost") @db.Decimal(12, 2)
++  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
++  isActive       Boolean      @default(true) @map("is_active")
++  organization   Organization @relation(fields: [organizationId], references: [id])
++  recipeItems    RecipeItem[]
+ 
+   @@unique([organizationId, ingredientCode])
+   @@map("ingredients")
+ }
+ 
+ model RecipeItem {
+-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  productId       String   @map("product_id") @db.Uuid
+-  ingredientId    String   @map("ingredient_id") @db.Uuid
+-  quantityPerUnit Decimal  @map("quantity_per_unit") @db.Decimal(10, 4) // e.g. 0.18 kg Rice for Meals
+-
+-  product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+-  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
++  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  productId       String     @map("product_id") @db.Uuid
++  ingredientId    String     @map("ingredient_id") @db.Uuid
++  quantityPerUnit Decimal    @map("quantity_per_unit") @db.Decimal(10, 4)
++  ingredient      Ingredient @relation(fields: [ingredientId], references: [id])
++  product         Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+ 
+   @@unique([productId, ingredientId])
+   @@index([productId])
+@@ -267,40 +228,34 @@ model RecipeItem {
+ }
+ 
+ model OutletProductSetting {
+-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId         String   @map("outlet_id") @db.Uuid
+-  productId        String   @map("product_id") @db.Uuid
+-  priceOverride    Decimal? @map("price_override") @db.Decimal(10, 2) // Nullable; falls back to defaultSellingPrice
+-  isAvailable      Boolean  @default(true) @map("is_available")
+-  petpoojaItemId   String?  @map("petpooja_item_id") // External POS Item ID mapping per outlet
+-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  outlet  Outlet  @relation(fields: [outletId], references: [id], onDelete: Restrict)
+-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId       String   @map("outlet_id") @db.Uuid
++  productId      String   @map("product_id") @db.Uuid
++  priceOverride  Decimal? @map("price_override") @db.Decimal(10, 2)
++  isAvailable    Boolean  @default(true) @map("is_available")
++  petpoojaItemId String?  @map("petpooja_item_id")
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
++  outlet         Outlet   @relation(fields: [outletId], references: [id])
++  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+ 
+   @@unique([outletId, productId])
+   @@index([outletId])
+   @@map("outlet_product_settings")
+ }
+ 
+-// =============================================================================
+-// 5. Preparation Items & Operational Logs (Attributed to UserAccount)
+-// =============================================================================
+-
+ model PreparationItem {
+-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String   @map("organization_id") @db.Uuid
+-  departmentId   String?  @map("department_id") @db.Uuid // Optional kitchen department
+-  name           String   // e.g. "Rice", "Sambar", "Coconut Chutney", "Idli Batter"
+-  code           String   // e.g. "PREP-001"
+-  unit           String   // e.g. "kg", "litre", "portion"
+-  standardCost   Decimal? @map("standard_cost") @db.Decimal(12, 2) // Optional unit preparation/food cost
+-  isActive       Boolean  @default(true) @map("is_active")
+-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+-  department      Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
++  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId  String           @map("organization_id") @db.Uuid
++  departmentId    String?          @map("department_id") @db.Uuid
++  name            String
++  code            String
++  unit            String
++  standardCost    Decimal?         @map("standard_cost") @db.Decimal(12, 2)
++  isActive        Boolean          @default(true) @map("is_active")
++  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
++  department      Department?      @relation(fields: [departmentId], references: [id])
++  organization    Organization     @relation(fields: [organizationId], references: [id])
+   preparationLogs PreparationLog[]
+   wastageRecords  WastageRecord[]
+ 
+@@ -311,21 +266,20 @@ model PreparationItem {
+ }
+ 
+ model PreparationLog {
+-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId          String   @map("outlet_id") @db.Uuid
+-  preparationItemId String   @map("preparation_item_id") @db.Uuid
+-  departmentId      String?  @map("department_id") @db.Uuid
+-  recordedById      String   @map("recorded_by_id") @db.Uuid
+-  date              DateTime @db.Date
+-  quantity          Decimal  @db.Decimal(10, 3) // Prepared quantity
++  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId          String          @map("outlet_id") @db.Uuid
++  preparationItemId String          @map("preparation_item_id") @db.Uuid
++  departmentId      String?         @map("department_id") @db.Uuid
++  recordedById      String          @map("recorded_by_id") @db.Uuid
++  date              DateTime        @db.Date
++  quantity          Decimal         @db.Decimal(10, 3)
+   notes             String?
+-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  outlet          Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
+-  preparationItem PreparationItem @relation(fields: [preparationItemId], references: [id], onDelete: Restrict)
+-  department      Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+-  recordedBy      UserAccount     @relation("PreparationRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
++  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
++  department        Department?     @relation(fields: [departmentId], references: [id])
++  outlet            Outlet          @relation(fields: [outletId], references: [id])
++  preparationItem   PreparationItem @relation(fields: [preparationItemId], references: [id])
++  recordedBy        UserAccount     @relation("PreparationRecordedBy", fields: [recordedById], references: [id])
+ 
+   @@index([outletId, date])
+   @@index([preparationItemId])
+@@ -334,24 +288,23 @@ model PreparationLog {
+ }
+ 
+ model WastageRecord {
+-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId          String   @map("outlet_id") @db.Uuid
+-  preparationItemId String   @map("preparation_item_id") @db.Uuid
+-  departmentId      String?  @map("department_id") @db.Uuid
+-  recordedById      String   @map("recorded_by_id") @db.Uuid // Strict FK to user_accounts.id
+-  date              DateTime @db.Date
+-  wastedQuantity    Decimal  @map("wasted_quantity") @db.Decimal(10, 3)
+-  unitCost          Decimal? @map("unit_cost") @db.Decimal(12, 2) // Server-populated, nullable if not configured
+-  estimatedCost     Decimal? @map("estimated_cost") @db.Decimal(12, 2) // Server-computed (wastedQuantity * unitCost)
+-  reason            String   // e.g. "Over-preparation", "End-of-day unsold", "Spoilage"
++  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId          String          @map("outlet_id") @db.Uuid
++  recordedById      String          @map("recorded_by_id") @db.Uuid
++  date              DateTime        @db.Date
++  wastedQuantity    Decimal         @map("wasted_quantity") @db.Decimal(10, 3)
++  estimatedCost     Decimal?        @map("estimated_cost") @db.Decimal(12, 2)
++  reason            String
+   notes             String?
+-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  outlet          Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
+-  preparationItem PreparationItem @relation(fields: [preparationItemId], references: [id], onDelete: Restrict)
+-  department      Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+-  recordedBy      UserAccount     @relation("WastageRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
++  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
++  departmentId      String?         @map("department_id") @db.Uuid
++  preparationItemId String          @map("preparation_item_id") @db.Uuid
++  unitCost          Decimal?        @map("unit_cost") @db.Decimal(12, 2)
++  department        Department?     @relation(fields: [departmentId], references: [id])
++  outlet            Outlet          @relation(fields: [outletId], references: [id])
++  preparationItem   PreparationItem @relation(fields: [preparationItemId], references: [id])
++  recordedBy        UserAccount     @relation("WastageRecordedBy", fields: [recordedById], references: [id])
+ 
+   @@index([outletId, date])
+   @@index([preparationItemId])
+@@ -360,23 +313,22 @@ model WastageRecord {
+ }
+ 
+ model BreakageRecord {
+-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId     String   @map("outlet_id") @db.Uuid
+-  departmentId String   @map("department_id") @db.Uuid // Strict FK to departments.id
+-  recordedById String   @map("recorded_by_id") @db.Uuid // Strict FK to user_accounts.id
+-  date         DateTime @db.Date
+-  item         String   // e.g. "Cup", "Dinner Plate", "Glass"
+-  brokenQty    Int      @map("broken_qty")
+-  unitCost     Decimal? @map("unit_cost") @db.Decimal(12, 2) // Server-populated, nullable if no replacement cost master exists
+-  totalCost    Decimal? @map("total_cost") @db.Decimal(12, 2) // Server-computed, nullable
+-  reason       String   // e.g. "Handling damage", "Dropped"
++  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId     String      @map("outlet_id") @db.Uuid
++  departmentId String      @map("department_id") @db.Uuid
++  recordedById String      @map("recorded_by_id") @db.Uuid
++  date         DateTime    @db.Date
++  item         String
++  brokenQty    Int         @map("broken_qty")
++  unitCost     Decimal?    @map("unit_cost") @db.Decimal(12, 2)
++  totalCost    Decimal?    @map("total_cost") @db.Decimal(12, 2)
++  reason       String
+   notes        String?
+-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  outlet     Outlet      @relation(fields: [outletId], references: [id], onDelete: Restrict)
+-  department Department  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+-  recordedBy UserAccount @relation("BreakageRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
++  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
++  department   Department  @relation(fields: [departmentId], references: [id])
++  outlet       Outlet      @relation(fields: [outletId], references: [id])
++  recordedBy   UserAccount @relation("BreakageRecordedBy", fields: [recordedById], references: [id])
+ 
+   @@index([outletId, date])
+   @@index([departmentId])
+@@ -385,17 +337,16 @@ model BreakageRecord {
+ }
+ 
+ model BreakageItem {
+-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId  String   @map("organization_id") @db.Uuid
+-  code            String   // e.g. "BRK-001"
+-  name            String   // e.g. "Dinner Plate", "Water Glass", "Tea Cup"
+-  category        String   @default("Tableware") // "Tableware", "Glassware", "Cutlery", "Kitchenware"
+-  replacementCost Decimal? @map("replacement_cost") @db.Decimal(12, 2)
+-  isActive        Boolean  @default(true) @map("is_active")
+-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId  String       @map("organization_id") @db.Uuid
++  code            String
++  name            String
++  category        String       @default("Tableware")
++  replacementCost Decimal?     @map("replacement_cost") @db.Decimal(12, 2)
++  isActive        Boolean      @default(true) @map("is_active")
++  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
++  organization    Organization @relation(fields: [organizationId], references: [id])
+ 
+   @@unique([organizationId, code])
+   @@index([organizationId])
+@@ -403,17 +354,16 @@ model BreakageItem {
+ }
+ 
+ model WastageReason {
+-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String   @map("organization_id") @db.Uuid
+-  code           String   // e.g. "WR-01"
+-  label          String   // e.g. "Overproduction", "Spoilage", "Quality Issue"
++  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String       @map("organization_id") @db.Uuid
++  code           String
++  label          String
+   description    String?
+-  displayOrder   Int      @default(0) @map("display_order")
+-  isActive       Boolean  @default(true) @map("is_active")
+-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  displayOrder   Int          @default(0) @map("display_order")
++  isActive       Boolean      @default(true) @map("is_active")
++  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
++  organization   Organization @relation(fields: [organizationId], references: [id])
+ 
+   @@unique([organizationId, code])
+   @@index([organizationId])
+@@ -421,45 +371,39 @@ model WastageReason {
+ }
+ 
+ model BreakageReason {
+-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  organizationId String   @map("organization_id") @db.Uuid
+-  code           String   // e.g. "BR-01"
+-  label          String   // e.g. "Dropped", "Cracked", "Handling damage"
++  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String       @map("organization_id") @db.Uuid
++  code           String
++  label          String
+   description    String?
+-  displayOrder   Int      @default(0) @map("display_order")
+-  isActive       Boolean  @default(true) @map("is_active")
+-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+-
+-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  displayOrder   Int          @default(0) @map("display_order")
++  isActive       Boolean      @default(true) @map("is_active")
++  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
++  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
++  organization   Organization @relation(fields: [organizationId], references: [id])
+ 
+   @@unique([organizationId, code])
+   @@index([organizationId])
+   @@map("breakage_reasons")
+ }
+ 
+-// =============================================================================
+-// 6. Normalized POS Sales Orders & Items
+-// =============================================================================
+-
+ model SalesOrder {
+-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId        String   @map("outlet_id") @db.Uuid
+-  petpoojaOrderId String   @map("petpooja_order_id")
+-  orderDate       DateTime @map("order_date") @db.Date
+-  orderedAt       DateTime @map("ordered_at") @db.Timestamptz
+-  orderType       String   @map("order_type") // DineIn, Delivery, Takeaway
+-  status          String   @default("Success") // Petpooja order status: "Success", "Cancelled"
+-  coreTotal       Decimal? @map("core_total") @db.Decimal(12, 2)
+-  taxTotal        Decimal? @map("tax_total") @db.Decimal(12, 2)
+-  discountTotal   Decimal? @map("discount_total") @db.Decimal(12, 2)
+-  totalAmount     Decimal? @map("total_amount") @db.Decimal(12, 2)
+-  financialStatus String   @default("pending") @map("financial_status")
+-  matchingStatus  String   @default("unmatched") @map("matching_status")
+-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+-
+-  outlet Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
+-  items  SalesOrderItem[]
++  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId        String           @map("outlet_id") @db.Uuid
++  petpoojaOrderId String           @map("petpooja_order_id")
++  orderDate       DateTime         @map("order_date") @db.Date
++  orderedAt       DateTime         @map("ordered_at") @db.Timestamptz(6)
++  orderType       String           @map("order_type")
++  coreTotal       Decimal?         @map("core_total") @db.Decimal(12, 2)
++  taxTotal        Decimal?         @map("tax_total") @db.Decimal(12, 2)
++  discountTotal   Decimal?         @map("discount_total") @db.Decimal(12, 2)
++  totalAmount     Decimal?         @map("total_amount") @db.Decimal(12, 2)
++  financialStatus String           @default("pending") @map("financial_status")
++  matchingStatus  String           @default("unmatched") @map("matching_status")
++  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
++  status          String           @default("Success")
++  items           SalesOrderItem[]
++  outlet          Outlet           @relation(fields: [outletId], references: [id])
+ 
+   @@unique([outletId, petpoojaOrderId])
+   @@index([outletId, orderDate])
+@@ -467,20 +411,30 @@ model SalesOrder {
+ }
+ 
+ model SalesOrderItem {
+-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  salesOrderId String   @map("sales_order_id") @db.Uuid
+-  productId    String?  @map("product_id") @db.Uuid // Nullable if unmatched to master
+-  itemName     String   @map("item_name")
+-  quantity     Decimal  @db.Decimal(10, 3)
+-  unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
+-  totalAmount  Decimal  @map("total_amount") @db.Decimal(12, 2)
+-  itemTax      Decimal? @map("item_tax") @db.Decimal(10, 2)
+-  itemDiscount Decimal? @map("item_discount") @db.Decimal(10, 2)
+-
+-  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+-  product    Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
++  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  salesOrderId String     @map("sales_order_id") @db.Uuid
++  productId    String?    @map("product_id") @db.Uuid
++  itemName     String     @map("item_name")
++  quantity     Decimal    @db.Decimal(10, 3)
++  unitPrice    Decimal    @map("unit_price") @db.Decimal(10, 2)
++  totalAmount  Decimal    @map("total_amount") @db.Decimal(12, 2)
++  itemTax      Decimal?   @map("item_tax") @db.Decimal(10, 2)
++  itemDiscount Decimal?   @map("item_discount") @db.Decimal(10, 2)
++  product      Product?   @relation(fields: [productId], references: [id])
++  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+ 
+   @@index([salesOrderId])
+   @@index([productId])
+   @@map("sales_order_items")
+ }
++
++enum AppRole {
++  ADMIN    @map("admin")
++  MANAGER  @map("manager")
++  OPERATOR @map("operator")
++}
++
++enum PreparationType {
++  BATCH       @map("batch")
++  FRESH_DAILY @map("fresh_daily")
++}
+
+commit 2e863b8381c4e5a5513829d095b322a63cf40645
+Author: Dhanil Kumar <7122827+dhanilkumart@users.noreply.github.com>
+Date:   Sat Nov 21 14:51:22 2026 +0530
+
+    Add preparation tracking and improve wastage, breakage and manager access
+
+diff --git a/prisma/migrations/20261121021129_add_preparation_items_and_logs/migration.sql b/prisma/migrations/20261121021129_add_preparation_items_and_logs/migration.sql
+new file mode 100644
+index 0000000..406f1a3
+--- /dev/null
++++ b/prisma/migrations/20261121021129_add_preparation_items_and_logs/migration.sql
+@@ -0,0 +1,96 @@
++/*
++  Warnings:
++
++  - You are about to drop the column `prepared_quantity` on the `wastage_records` table. All the data in the column will be lost.
++  - You are about to drop the column `product_id` on the `wastage_records` table. All the data in the column will be lost.
++  - You are about to drop the column `unit_food_cost` on the `wastage_records` table. All the data in the column will be lost.
++  - Added the required column `preparation_item_id` to the `wastage_records` table without a default value. This is not possible if the table is not empty.
++
++*/
++-- DropForeignKey
++ALTER TABLE "wastage_records" DROP CONSTRAINT "wastage_records_product_id_fkey";
++
++-- AlterTable
++ALTER TABLE "wastage_records" DROP COLUMN "prepared_quantity",
++DROP COLUMN "product_id",
++DROP COLUMN "unit_food_cost",
++ADD COLUMN     "department_id" UUID,
++ADD COLUMN     "preparation_item_id" UUID NOT NULL,
++ADD COLUMN     "unit_cost" DECIMAL(12,2);
++
++-- CreateTable
++CREATE TABLE "preparation_items" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "organization_id" UUID NOT NULL,
++    "department_id" UUID,
++    "name" TEXT NOT NULL,
++    "code" TEXT NOT NULL,
++    "unit" TEXT NOT NULL,
++    "standard_cost" DECIMAL(12,2),
++    "is_active" BOOLEAN NOT NULL DEFAULT true,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "preparation_items_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "preparation_logs" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "outlet_id" UUID NOT NULL,
++    "preparation_item_id" UUID NOT NULL,
++    "department_id" UUID,
++    "recorded_by_id" UUID NOT NULL,
++    "date" DATE NOT NULL,
++    "quantity" DECIMAL(10,3) NOT NULL,
++    "notes" TEXT,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "preparation_logs_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateIndex
++CREATE INDEX "preparation_items_organization_id_idx" ON "preparation_items"("organization_id");
++
++-- CreateIndex
++CREATE INDEX "preparation_items_department_id_idx" ON "preparation_items"("department_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "preparation_items_organization_id_code_key" ON "preparation_items"("organization_id", "code");
++
++-- CreateIndex
++CREATE INDEX "preparation_logs_outlet_id_date_idx" ON "preparation_logs"("outlet_id", "date");
++
++-- CreateIndex
++CREATE INDEX "preparation_logs_preparation_item_id_idx" ON "preparation_logs"("preparation_item_id");
++
++-- CreateIndex
++CREATE INDEX "preparation_logs_recorded_by_id_idx" ON "preparation_logs"("recorded_by_id");
++
++-- CreateIndex
++CREATE INDEX "wastage_records_preparation_item_id_idx" ON "wastage_records"("preparation_item_id");
++
++-- AddForeignKey
++ALTER TABLE "preparation_items" ADD CONSTRAINT "preparation_items_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "preparation_items" ADD CONSTRAINT "preparation_items_department_id_fkey" FOREIGN KEY ("department_id") REFERENCES "departments"("id") ON DELETE SET NULL ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "preparation_logs" ADD CONSTRAINT "preparation_logs_outlet_id_fkey" FOREIGN KEY ("outlet_id") REFERENCES "outlets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "preparation_logs" ADD CONSTRAINT "preparation_logs_preparation_item_id_fkey" FOREIGN KEY ("preparation_item_id") REFERENCES "preparation_items"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "preparation_logs" ADD CONSTRAINT "preparation_logs_department_id_fkey" FOREIGN KEY ("department_id") REFERENCES "departments"("id") ON DELETE SET NULL ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "preparation_logs" ADD CONSTRAINT "preparation_logs_recorded_by_id_fkey" FOREIGN KEY ("recorded_by_id") REFERENCES "user_accounts"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "wastage_records" ADD CONSTRAINT "wastage_records_preparation_item_id_fkey" FOREIGN KEY ("preparation_item_id") REFERENCES "preparation_items"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "wastage_records" ADD CONSTRAINT "wastage_records_department_id_fkey" FOREIGN KEY ("department_id") REFERENCES "departments"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+diff --git a/prisma/migrations/20261121024835_add_master_data_breakage_and_reasons/migration.sql b/prisma/migrations/20261121024835_add_master_data_breakage_and_reasons/migration.sql
+new file mode 100644
+index 0000000..6977e0c
+--- /dev/null
++++ b/prisma/migrations/20261121024835_add_master_data_breakage_and_reasons/migration.sql
+@@ -0,0 +1,71 @@
++-- CreateTable
++CREATE TABLE "breakage_items" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "organization_id" UUID NOT NULL,
++    "code" TEXT NOT NULL,
++    "name" TEXT NOT NULL,
++    "category" TEXT NOT NULL DEFAULT 'Tableware',
++    "replacement_cost" DECIMAL(12,2),
++    "is_active" BOOLEAN NOT NULL DEFAULT true,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "breakage_items_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "wastage_reasons" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "organization_id" UUID NOT NULL,
++    "code" TEXT NOT NULL,
++    "label" TEXT NOT NULL,
++    "description" TEXT,
++    "display_order" INTEGER NOT NULL DEFAULT 0,
++    "is_active" BOOLEAN NOT NULL DEFAULT true,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "wastage_reasons_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "breakage_reasons" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "organization_id" UUID NOT NULL,
++    "code" TEXT NOT NULL,
++    "label" TEXT NOT NULL,
++    "description" TEXT,
++    "display_order" INTEGER NOT NULL DEFAULT 0,
++    "is_active" BOOLEAN NOT NULL DEFAULT true,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "breakage_reasons_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateIndex
++CREATE INDEX "breakage_items_organization_id_idx" ON "breakage_items"("organization_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "breakage_items_organization_id_code_key" ON "breakage_items"("organization_id", "code");
++
++-- CreateIndex
++CREATE INDEX "wastage_reasons_organization_id_idx" ON "wastage_reasons"("organization_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "wastage_reasons_organization_id_code_key" ON "wastage_reasons"("organization_id", "code");
++
++-- CreateIndex
++CREATE INDEX "breakage_reasons_organization_id_idx" ON "breakage_reasons"("organization_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "breakage_reasons_organization_id_code_key" ON "breakage_reasons"("organization_id", "code");
++
++-- AddForeignKey
++ALTER TABLE "breakage_items" ADD CONSTRAINT "breakage_items_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "wastage_reasons" ADD CONSTRAINT "wastage_reasons_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "breakage_reasons" ADD CONSTRAINT "breakage_reasons_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index dced5ea..95493aa 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -18,11 +18,15 @@ model Organization {
+   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+ 
+-  outlets      Outlet[]
+-  users        UserAccount[]
+-  categories   Category[]
+-  products     Product[]
+-  ingredients  Ingredient[]
++  outlets          Outlet[]
++  users            UserAccount[]
++  categories       Category[]
++  products         Product[]
++  ingredients      Ingredient[]
++  preparationItems PreparationItem[]
++  breakageItems    BreakageItem[]
++  wastageReasons   WastageReason[]
++  breakageReasons  BreakageReason[]
+ 
+   @@map("organizations")
+ }
+@@ -45,6 +49,7 @@ model Outlet {
+   departments     Department[]
+   employees       Employee[]
+   productSettings OutletProductSetting[]
++  preparationLogs PreparationLog[]
+   wastageRecords  WastageRecord[]
+   breakageRecords BreakageRecord[]
+   salesOrders     SalesOrder[]
+@@ -77,6 +82,7 @@ model UserAccount {
+   organization      Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+   outletAssignments UserOutletAssignment[]
+   sessions          UserSession[]
++  recordedPreparation PreparationLog[]     @relation("PreparationRecordedBy")
+   recordedWastage   WastageRecord[]        @relation("WastageRecordedBy")
+   recordedBreakage  BreakageRecord[]       @relation("BreakageRecordedBy")
+ 
+@@ -146,9 +152,12 @@ model Department {
+   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+ 
+-  outlet          Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
+-  employees       Employee[]
+-  breakageRecords BreakageRecord[]
++  outlet           Outlet            @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  employees        Employee[]
++  breakageRecords  BreakageRecord[]
++  preparationItems PreparationItem[]
++  preparationLogs  PreparationLog[]
++  wastageRecords   WastageRecord[]
+ 
+   @@unique([outletId, departmentCode])
+   @@index([outletId])
+@@ -218,7 +227,6 @@ model Product {
+   category       Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+   recipes        RecipeItem[]
+   outletSettings OutletProductSetting[]
+-  wastageRecords WastageRecord[]
+   orderItems     SalesOrderItem[]
+ 
+   @@unique([organizationId, productCode])
+@@ -276,29 +284,77 @@ model OutletProductSetting {
+ }
+ 
+ // =============================================================================
+-// 5. Operational Records (Attributed to UserAccount)
++// 5. Preparation Items & Operational Logs (Attributed to UserAccount)
+ // =============================================================================
+ 
+-model WastageRecord {
+-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+-  outletId         String   @map("outlet_id") @db.Uuid
+-  productId        String   @map("product_id") @db.Uuid
+-  recordedById     String   @map("recorded_by_id") @db.Uuid // Strict FK to user_accounts.id
+-  date             DateTime @db.Date
+-  preparedQuantity Decimal  @map("prepared_quantity") @db.Decimal(10, 3)
+-  wastedQuantity   Decimal  @map("wasted_quantity") @db.Decimal(10, 3)
+-  unitFoodCost     Decimal? @map("unit_food_cost") @db.Decimal(12, 2) // Server-populated, never trusted from client
+-  estimatedCost    Decimal? @map("estimated_cost") @db.Decimal(12, 2) // Server-computed
+-  reason           String   // e.g. "Over-preparation", "End-of-day unsold"
+-  notes            String?
+-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
++model PreparationItem {
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  departmentId   String?  @map("department_id") @db.Uuid // Optional kitchen department
++  name           String   // e.g. "Rice", "Sambar", "Coconut Chutney", "Idli Batter"
++  code           String   // e.g. "PREP-001"
++  unit           String   // e.g. "kg", "litre", "portion"
++  standardCost   Decimal? @map("standard_cost") @db.Decimal(12, 2) // Optional unit preparation/food cost
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+ 
+-  outlet     Outlet      @relation(fields: [outletId], references: [id], onDelete: Restrict)
+-  product    Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
+-  recordedBy UserAccount @relation("WastageRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
++  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  department      Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
++  preparationLogs PreparationLog[]
++  wastageRecords  WastageRecord[]
++
++  @@unique([organizationId, code])
++  @@index([organizationId])
++  @@index([departmentId])
++  @@map("preparation_items")
++}
++
++model PreparationLog {
++  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId          String   @map("outlet_id") @db.Uuid
++  preparationItemId String   @map("preparation_item_id") @db.Uuid
++  departmentId      String?  @map("department_id") @db.Uuid
++  recordedById      String   @map("recorded_by_id") @db.Uuid
++  date              DateTime @db.Date
++  quantity          Decimal  @db.Decimal(10, 3) // Prepared quantity
++  notes             String?
++  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet          Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  preparationItem PreparationItem @relation(fields: [preparationItemId], references: [id], onDelete: Restrict)
++  department      Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
++  recordedBy      UserAccount     @relation("PreparationRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+ 
+   @@index([outletId, date])
++  @@index([preparationItemId])
++  @@index([recordedById])
++  @@map("preparation_logs")
++}
++
++model WastageRecord {
++  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId          String   @map("outlet_id") @db.Uuid
++  preparationItemId String   @map("preparation_item_id") @db.Uuid
++  departmentId      String?  @map("department_id") @db.Uuid
++  recordedById      String   @map("recorded_by_id") @db.Uuid // Strict FK to user_accounts.id
++  date              DateTime @db.Date
++  wastedQuantity    Decimal  @map("wasted_quantity") @db.Decimal(10, 3)
++  unitCost          Decimal? @map("unit_cost") @db.Decimal(12, 2) // Server-populated, nullable if not configured
++  estimatedCost     Decimal? @map("estimated_cost") @db.Decimal(12, 2) // Server-computed (wastedQuantity * unitCost)
++  reason            String   // e.g. "Over-preparation", "End-of-day unsold", "Spoilage"
++  notes             String?
++  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet          Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  preparationItem PreparationItem @relation(fields: [preparationItemId], references: [id], onDelete: Restrict)
++  department      Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
++  recordedBy      UserAccount     @relation("WastageRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
++
++  @@index([outletId, date])
++  @@index([preparationItemId])
+   @@index([recordedById])
+   @@map("wastage_records")
+ }
+@@ -328,6 +384,60 @@ model BreakageRecord {
+   @@map("breakage_records")
+ }
+ 
++model BreakageItem {
++  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId  String   @map("organization_id") @db.Uuid
++  code            String   // e.g. "BRK-001"
++  name            String   // e.g. "Dinner Plate", "Water Glass", "Tea Cup"
++  category        String   @default("Tableware") // "Tableware", "Glassware", "Cutlery", "Kitchenware"
++  replacementCost Decimal? @map("replacement_cost") @db.Decimal(12, 2)
++  isActive        Boolean  @default(true) @map("is_active")
++  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++
++  @@unique([organizationId, code])
++  @@index([organizationId])
++  @@map("breakage_items")
++}
++
++model WastageReason {
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  code           String   // e.g. "WR-01"
++  label          String   // e.g. "Overproduction", "Spoilage", "Quality Issue"
++  description    String?
++  displayOrder   Int      @default(0) @map("display_order")
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++
++  @@unique([organizationId, code])
++  @@index([organizationId])
++  @@map("wastage_reasons")
++}
++
++model BreakageReason {
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  code           String   // e.g. "BR-01"
++  label          String   // e.g. "Dropped", "Cracked", "Handling damage"
++  description    String?
++  displayOrder   Int      @default(0) @map("display_order")
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++
++  @@unique([organizationId, code])
++  @@index([organizationId])
++  @@map("breakage_reasons")
++}
++
+ // =============================================================================
+ // 6. Normalized POS Sales Orders & Items
+ // =============================================================================
+
+commit f2f8daee4b83685a13e39feda2eca0def209386d
+Author: Dhanil Kumar <7122827+dhanilkumart@users.noreply.github.com>
+Date:   Tue Nov 17 10:16:55 2026 +0530
+
+    feat: implement Phase 1 multi-outlet analytics platform
+
+diff --git a/prisma/migrations/20261111173938_init_multi_outlet_schema/migration.sql b/prisma/migrations/20261111173938_init_multi_outlet_schema/migration.sql
+new file mode 100644
+index 0000000..867b5b3
+--- /dev/null
++++ b/prisma/migrations/20261111173938_init_multi_outlet_schema/migration.sql
+@@ -0,0 +1,389 @@
++-- CreateEnum
++CREATE TYPE "AppRole" AS ENUM ('admin', 'manager', 'operator');
++
++-- CreateEnum
++CREATE TYPE "PreparationType" AS ENUM ('batch', 'fresh_daily');
++
++-- CreateTable
++CREATE TABLE "organizations" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "code" TEXT NOT NULL,
++    "name" TEXT NOT NULL,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "organizations_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "outlets" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "organization_id" UUID NOT NULL,
++    "code" TEXT NOT NULL,
++    "name" TEXT NOT NULL,
++    "city" TEXT NOT NULL,
++    "address" TEXT,
++    "timezone" TEXT NOT NULL DEFAULT 'Asia/Kolkata',
++    "petpooja_rest_id" TEXT,
++    "is_active" BOOLEAN NOT NULL DEFAULT true,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "outlets_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "user_accounts" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "organization_id" UUID NOT NULL,
++    "username" TEXT NOT NULL,
++    "password_hash" TEXT NOT NULL,
++    "role" "AppRole" NOT NULL,
++    "display_name" TEXT NOT NULL,
++    "is_active" BOOLEAN NOT NULL DEFAULT true,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "user_accounts_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "user_outlet_assignments" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "user_id" UUID NOT NULL,
++    "outlet_id" UUID NOT NULL,
++    "is_default" BOOLEAN NOT NULL DEFAULT false,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++
++    CONSTRAINT "user_outlet_assignments_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "departments" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "outlet_id" UUID NOT NULL,
++    "department_code" TEXT NOT NULL,
++    "name" TEXT NOT NULL,
++    "benchmark_headcount" INTEGER NOT NULL DEFAULT 0,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "departments_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "employees" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "outlet_id" UUID NOT NULL,
++    "department_id" UUID NOT NULL,
++    "employee_code" TEXT NOT NULL,
++    "name" TEXT NOT NULL,
++    "role" TEXT NOT NULL,
++    "monthly_salary" DECIMAL(12,2) NOT NULL,
++    "employment_status" TEXT NOT NULL DEFAULT 'active',
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "employees_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "categories" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "organization_id" UUID NOT NULL,
++    "category_code" TEXT NOT NULL,
++    "name" TEXT NOT NULL,
++    "display_order" INTEGER NOT NULL DEFAULT 0,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++
++    CONSTRAINT "categories_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "products" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "organization_id" UUID NOT NULL,
++    "category_id" UUID NOT NULL,
++    "product_code" TEXT NOT NULL,
++    "name" TEXT NOT NULL,
++    "default_selling_price" DECIMAL(10,2) NOT NULL,
++    "food_cost" DECIMAL(10,2),
++    "unit" TEXT NOT NULL DEFAULT 'portion',
++    "preparation_type" "PreparationType" NOT NULL DEFAULT 'batch',
++    "is_active" BOOLEAN NOT NULL DEFAULT true,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "products_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "ingredients" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "organization_id" UUID NOT NULL,
++    "ingredient_code" TEXT NOT NULL,
++    "name" TEXT NOT NULL,
++    "unit" TEXT NOT NULL,
++    "default_cost" DECIMAL(12,2) NOT NULL,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "ingredients_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "recipe_items" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "product_id" UUID NOT NULL,
++    "ingredient_id" UUID NOT NULL,
++    "quantity_per_unit" DECIMAL(10,4) NOT NULL,
++
++    CONSTRAINT "recipe_items_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "outlet_product_settings" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "outlet_id" UUID NOT NULL,
++    "product_id" UUID NOT NULL,
++    "price_override" DECIMAL(10,2),
++    "is_available" BOOLEAN NOT NULL DEFAULT true,
++    "petpooja_item_id" TEXT,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "outlet_product_settings_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "wastage_records" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "outlet_id" UUID NOT NULL,
++    "product_id" UUID NOT NULL,
++    "recorded_by_id" UUID NOT NULL,
++    "date" DATE NOT NULL,
++    "prepared_quantity" DECIMAL(10,3) NOT NULL,
++    "wasted_quantity" DECIMAL(10,3) NOT NULL,
++    "unit_food_cost" DECIMAL(12,2),
++    "estimated_cost" DECIMAL(12,2),
++    "reason" TEXT NOT NULL,
++    "notes" TEXT,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "wastage_records_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "breakage_records" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "outlet_id" UUID NOT NULL,
++    "department_id" UUID NOT NULL,
++    "recorded_by_id" UUID NOT NULL,
++    "date" DATE NOT NULL,
++    "item" TEXT NOT NULL,
++    "broken_qty" INTEGER NOT NULL,
++    "unit_cost" DECIMAL(12,2) NOT NULL,
++    "total_cost" DECIMAL(12,2) NOT NULL,
++    "reason" TEXT NOT NULL,
++    "notes" TEXT,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "updated_at" TIMESTAMPTZ NOT NULL,
++
++    CONSTRAINT "breakage_records_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "sales_orders" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "outlet_id" UUID NOT NULL,
++    "petpooja_order_id" TEXT NOT NULL,
++    "order_date" DATE NOT NULL,
++    "ordered_at" TIMESTAMPTZ NOT NULL,
++    "order_type" TEXT NOT NULL,
++    "core_total" DECIMAL(12,2),
++    "tax_total" DECIMAL(12,2),
++    "discount_total" DECIMAL(12,2),
++    "total_amount" DECIMAL(12,2),
++    "financial_status" TEXT NOT NULL DEFAULT 'pending',
++    "matching_status" TEXT NOT NULL DEFAULT 'unmatched',
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++
++    CONSTRAINT "sales_orders_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "sales_order_items" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "sales_order_id" UUID NOT NULL,
++    "product_id" UUID,
++    "item_name" TEXT NOT NULL,
++    "quantity" DECIMAL(10,3) NOT NULL,
++    "unit_price" DECIMAL(10,2) NOT NULL,
++    "total_amount" DECIMAL(12,2) NOT NULL,
++    "item_tax" DECIMAL(10,2),
++    "item_discount" DECIMAL(10,2),
++
++    CONSTRAINT "sales_order_items_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateIndex
++CREATE UNIQUE INDEX "organizations_code_key" ON "organizations"("code");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "outlets_code_key" ON "outlets"("code");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "outlets_petpooja_rest_id_key" ON "outlets"("petpooja_rest_id");
++
++-- CreateIndex
++CREATE INDEX "outlets_organization_id_idx" ON "outlets"("organization_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "user_accounts_username_key" ON "user_accounts"("username");
++
++-- CreateIndex
++CREATE INDEX "user_accounts_organization_id_idx" ON "user_accounts"("organization_id");
++
++-- CreateIndex
++CREATE INDEX "user_outlet_assignments_user_id_idx" ON "user_outlet_assignments"("user_id");
++
++-- CreateIndex
++CREATE INDEX "user_outlet_assignments_outlet_id_idx" ON "user_outlet_assignments"("outlet_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "user_outlet_assignments_user_id_outlet_id_key" ON "user_outlet_assignments"("user_id", "outlet_id");
++
++-- CreateIndex
++CREATE INDEX "departments_outlet_id_idx" ON "departments"("outlet_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "departments_outlet_id_department_code_key" ON "departments"("outlet_id", "department_code");
++
++-- CreateIndex
++CREATE INDEX "employees_outlet_id_idx" ON "employees"("outlet_id");
++
++-- CreateIndex
++CREATE INDEX "employees_department_id_idx" ON "employees"("department_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "employees_outlet_id_employee_code_key" ON "employees"("outlet_id", "employee_code");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "categories_organization_id_category_code_key" ON "categories"("organization_id", "category_code");
++
++-- CreateIndex
++CREATE INDEX "products_organization_id_category_id_idx" ON "products"("organization_id", "category_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "products_organization_id_product_code_key" ON "products"("organization_id", "product_code");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "ingredients_organization_id_ingredient_code_key" ON "ingredients"("organization_id", "ingredient_code");
++
++-- CreateIndex
++CREATE INDEX "recipe_items_product_id_idx" ON "recipe_items"("product_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "recipe_items_product_id_ingredient_id_key" ON "recipe_items"("product_id", "ingredient_id");
++
++-- CreateIndex
++CREATE INDEX "outlet_product_settings_outlet_id_idx" ON "outlet_product_settings"("outlet_id");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "outlet_product_settings_outlet_id_product_id_key" ON "outlet_product_settings"("outlet_id", "product_id");
++
++-- CreateIndex
++CREATE INDEX "wastage_records_outlet_id_date_idx" ON "wastage_records"("outlet_id", "date");
++
++-- CreateIndex
++CREATE INDEX "wastage_records_recorded_by_id_idx" ON "wastage_records"("recorded_by_id");
++
++-- CreateIndex
++CREATE INDEX "breakage_records_outlet_id_date_idx" ON "breakage_records"("outlet_id", "date");
++
++-- CreateIndex
++CREATE INDEX "breakage_records_department_id_idx" ON "breakage_records"("department_id");
++
++-- CreateIndex
++CREATE INDEX "breakage_records_recorded_by_id_idx" ON "breakage_records"("recorded_by_id");
++
++-- CreateIndex
++CREATE INDEX "sales_orders_outlet_id_order_date_idx" ON "sales_orders"("outlet_id", "order_date");
++
++-- CreateIndex
++CREATE INDEX "sales_order_items_sales_order_id_idx" ON "sales_order_items"("sales_order_id");
++
++-- CreateIndex
++CREATE INDEX "sales_order_items_product_id_idx" ON "sales_order_items"("product_id");
++
++-- AddForeignKey
++ALTER TABLE "outlets" ADD CONSTRAINT "outlets_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "user_accounts" ADD CONSTRAINT "user_accounts_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "user_outlet_assignments" ADD CONSTRAINT "user_outlet_assignments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "user_outlet_assignments" ADD CONSTRAINT "user_outlet_assignments_outlet_id_fkey" FOREIGN KEY ("outlet_id") REFERENCES "outlets"("id") ON DELETE CASCADE ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "departments" ADD CONSTRAINT "departments_outlet_id_fkey" FOREIGN KEY ("outlet_id") REFERENCES "outlets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "employees" ADD CONSTRAINT "employees_outlet_id_fkey" FOREIGN KEY ("outlet_id") REFERENCES "outlets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "employees" ADD CONSTRAINT "employees_department_id_fkey" FOREIGN KEY ("department_id") REFERENCES "departments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "categories" ADD CONSTRAINT "categories_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "products" ADD CONSTRAINT "products_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "products" ADD CONSTRAINT "products_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "ingredients" ADD CONSTRAINT "ingredients_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "recipe_items" ADD CONSTRAINT "recipe_items_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "recipe_items" ADD CONSTRAINT "recipe_items_ingredient_id_fkey" FOREIGN KEY ("ingredient_id") REFERENCES "ingredients"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "outlet_product_settings" ADD CONSTRAINT "outlet_product_settings_outlet_id_fkey" FOREIGN KEY ("outlet_id") REFERENCES "outlets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "outlet_product_settings" ADD CONSTRAINT "outlet_product_settings_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "wastage_records" ADD CONSTRAINT "wastage_records_outlet_id_fkey" FOREIGN KEY ("outlet_id") REFERENCES "outlets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "wastage_records" ADD CONSTRAINT "wastage_records_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "wastage_records" ADD CONSTRAINT "wastage_records_recorded_by_id_fkey" FOREIGN KEY ("recorded_by_id") REFERENCES "user_accounts"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "breakage_records" ADD CONSTRAINT "breakage_records_outlet_id_fkey" FOREIGN KEY ("outlet_id") REFERENCES "outlets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "breakage_records" ADD CONSTRAINT "breakage_records_department_id_fkey" FOREIGN KEY ("department_id") REFERENCES "departments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "breakage_records" ADD CONSTRAINT "breakage_records_recorded_by_id_fkey" FOREIGN KEY ("recorded_by_id") REFERENCES "user_accounts"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "sales_orders" ADD CONSTRAINT "sales_orders_outlet_id_fkey" FOREIGN KEY ("outlet_id") REFERENCES "outlets"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "sales_order_items" ADD CONSTRAINT "sales_order_items_sales_order_id_fkey" FOREIGN KEY ("sales_order_id") REFERENCES "sales_orders"("id") ON DELETE CASCADE ON UPDATE CASCADE;
++
++-- AddForeignKey
++ALTER TABLE "sales_order_items" ADD CONSTRAINT "sales_order_items_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+diff --git a/prisma/migrations/20261113000000_add_sessions_and_login_attempts/migration.sql b/prisma/migrations/20261113000000_add_sessions_and_login_attempts/migration.sql
+new file mode 100644
+index 0000000..652f21f
+--- /dev/null
++++ b/prisma/migrations/20261113000000_add_sessions_and_login_attempts/migration.sql
+@@ -0,0 +1,47 @@
++-- CreateTable
++CREATE TABLE "user_sessions" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "user_id" UUID NOT NULL,
++    "session_token_hash" TEXT NOT NULL,
++    "ip_address" TEXT,
++    "user_agent" TEXT,
++    "expires_at" TIMESTAMPTZ NOT NULL,
++    "revoked_at" TIMESTAMPTZ,
++    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "last_active_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++
++    CONSTRAINT "user_sessions_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateTable
++CREATE TABLE "login_attempts" (
++    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
++    "identifier" TEXT NOT NULL,
++    "attempts" INTEGER NOT NULL DEFAULT 1,
++    "lock_until" TIMESTAMPTZ,
++    "first_attempt_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    "last_attempt_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++
++    CONSTRAINT "login_attempts_pkey" PRIMARY KEY ("id")
++);
++
++-- CreateIndex
++CREATE UNIQUE INDEX "user_sessions_session_token_hash_key" ON "user_sessions"("session_token_hash");
++
++-- CreateIndex
++CREATE INDEX "user_sessions_user_id_idx" ON "user_sessions"("user_id");
++
++-- CreateIndex
++CREATE INDEX "user_sessions_session_token_hash_idx" ON "user_sessions"("session_token_hash");
++
++-- CreateIndex
++CREATE INDEX "user_sessions_expires_at_idx" ON "user_sessions"("expires_at");
++
++-- CreateIndex
++CREATE UNIQUE INDEX "login_attempts_identifier_key" ON "login_attempts"("identifier");
++
++-- CreateIndex
++CREATE INDEX "login_attempts_identifier_idx" ON "login_attempts"("identifier");
++
++-- AddForeignKey
++ALTER TABLE "user_sessions" ADD CONSTRAINT "user_sessions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+diff --git a/prisma/migrations/20261113132452_make_breakage_cost_nullable/migration.sql b/prisma/migrations/20261113132452_make_breakage_cost_nullable/migration.sql
+new file mode 100644
+index 0000000..5a0feee
+--- /dev/null
++++ b/prisma/migrations/20261113132452_make_breakage_cost_nullable/migration.sql
+@@ -0,0 +1,3 @@
++-- AlterTable
++ALTER TABLE "breakage_records" ALTER COLUMN "unit_cost" DROP NOT NULL,
++ALTER COLUMN "total_cost" DROP NOT NULL;
+diff --git a/prisma/migrations/20261114074821_add_is_active_to_department_and_ingredient/migration.sql b/prisma/migrations/20261114074821_add_is_active_to_department_and_ingredient/migration.sql
+new file mode 100644
+index 0000000..04dcf59
+--- /dev/null
++++ b/prisma/migrations/20261114074821_add_is_active_to_department_and_ingredient/migration.sql
+@@ -0,0 +1,5 @@
++-- AlterTable
++ALTER TABLE "departments" ADD COLUMN     "is_active" BOOLEAN NOT NULL DEFAULT true;
++
++-- AlterTable
++ALTER TABLE "ingredients" ADD COLUMN     "is_active" BOOLEAN NOT NULL DEFAULT true;
+diff --git a/prisma/migrations/20261115070600_add_status_and_unique_to_sales_orders/migration.sql b/prisma/migrations/20261115070600_add_status_and_unique_to_sales_orders/migration.sql
+new file mode 100644
+index 0000000..eb8a6ce
+--- /dev/null
++++ b/prisma/migrations/20261115070600_add_status_and_unique_to_sales_orders/migration.sql
+@@ -0,0 +1,5 @@
++-- AlterTable
++ALTER TABLE "sales_orders" ADD COLUMN "status" TEXT NOT NULL DEFAULT 'Success';
++
++-- CreateIndex
++CREATE UNIQUE INDEX "sales_orders_outlet_id_petpooja_order_id_key" ON "sales_orders"("outlet_id", "petpooja_order_id");
+diff --git a/prisma/migrations/migration_lock.toml b/prisma/migrations/migration_lock.toml
+new file mode 100644
+index 0000000..044d57c
+--- /dev/null
++++ b/prisma/migrations/migration_lock.toml
+@@ -0,0 +1,3 @@
++# Please do not edit this file manually
++# It should be added in your version-control system (e.g., Git)
++provider = "postgresql"
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+new file mode 100644
+index 0000000..dced5ea
+--- /dev/null
++++ b/prisma/schema.prisma
+@@ -0,0 +1,376 @@
++datasource db {
++  provider = "postgresql"
++  url      = env("DATABASE_URL")
++}
++
++generator client {
++  provider = "prisma-client-js"
++}
++
++// =============================================================================
++// 1. Organization & Outlet Core
++// =============================================================================
++
++model Organization {
++  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  code      String   @unique // e.g. "AG"
++  name      String   // e.g. "Ashirvad Gulmohar"
++  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlets      Outlet[]
++  users        UserAccount[]
++  categories   Category[]
++  products     Product[]
++  ingredients  Ingredient[]
++
++  @@map("organizations")
++}
++
++model Outlet {
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  code           String   @unique // e.g. "KOZ-001", "KOZ-002", "BLR-001"
++  name           String   // e.g. "Ashirvad Gulmohar - Kozhikode 1"
++  city           String   // Informational: e.g. "Kozhikode"
++  address        String?
++  timezone       String   @default("Asia/Kolkata")
++  petpoojaRestId String?  @unique @map("petpooja_rest_id") // Nullable, verified production ID only
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  userAssignments UserOutletAssignment[]
++  departments     Department[]
++  employees       Employee[]
++  productSettings OutletProductSetting[]
++  wastageRecords  WastageRecord[]
++  breakageRecords BreakageRecord[]
++  salesOrders     SalesOrder[]
++
++  @@index([organizationId])
++  @@map("outlets")
++}
++
++// =============================================================================
++// 2. Authentication & Outlet Assignments
++// =============================================================================
++
++enum AppRole {
++  ADMIN    @map("admin")
++  MANAGER  @map("manager")
++  OPERATOR @map("operator")
++}
++
++model UserAccount {
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  username       String   @unique // e.g. "admin", "mgr-kozhikode", "op-koz-001"
++  passwordHash   String   @map("password_hash")
++  role           AppRole
++  displayName    String   @map("display_name")
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization      Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  outletAssignments UserOutletAssignment[]
++  sessions          UserSession[]
++  recordedWastage   WastageRecord[]        @relation("WastageRecordedBy")
++  recordedBreakage  BreakageRecord[]       @relation("BreakageRecordedBy")
++
++  @@index([organizationId])
++  @@map("user_accounts")
++}
++
++model UserSession {
++  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  userId       String    @map("user_id") @db.Uuid
++  sessionTokenHash String @unique @map("session_token_hash") // SHA-256 hash of token/session id
++  ipAddress    String?   @map("ip_address")
++  userAgent    String?   @map("user_agent")
++  expiresAt    DateTime  @map("expires_at") @db.Timestamptz
++  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz
++  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
++  lastActiveAt DateTime  @default(now()) @map("last_active_at") @db.Timestamptz
++
++  user UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
++
++  @@index([userId])
++  @@index([sessionTokenHash])
++  @@index([expiresAt])
++  @@map("user_sessions")
++}
++
++model LoginAttempt {
++  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  identifier String   // e.g. "ip:192.168.1.1" or "user:admin"
++  attempts   Int      @default(1)
++  lockUntil  DateTime? @map("lock_until") @db.Timestamptz
++  firstAttemptAt DateTime @default(now()) @map("first_attempt_at") @db.Timestamptz
++  lastAttemptAt  DateTime @default(now()) @map("last_attempt_at") @db.Timestamptz
++
++  @@unique([identifier])
++  @@index([identifier])
++  @@map("login_attempts")
++}
++
++model UserOutletAssignment {
++  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  userId    String   @map("user_id") @db.Uuid
++  outletId  String   @map("outlet_id") @db.Uuid
++  isDefault Boolean  @default(false) @map("is_default")
++  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
++
++  user   UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
++  outlet Outlet      @relation(fields: [outletId], references: [id], onDelete: Cascade)
++
++  @@unique([userId, outletId])
++  @@index([userId])
++  @@index([outletId])
++  @@map("user_outlet_assignments")
++}
++
++// =============================================================================
++// 3. Outlet-Specific Departments & Employee Master (Decoupled from Users)
++// =============================================================================
++
++model Department {
++  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId           String   @map("outlet_id") @db.Uuid
++  departmentCode     String   @map("department_code") // e.g. "D01", "D02"
++  name               String   // e.g. "Kitchen", "Service", "Cleaning"
++  benchmarkHeadcount Int      @default(0) @map("benchmark_headcount")
++  isActive           Boolean  @default(true) @map("is_active")
++  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet          Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  employees       Employee[]
++  breakageRecords BreakageRecord[]
++
++  @@unique([outletId, departmentCode])
++  @@index([outletId])
++  @@map("departments")
++}
++
++model Employee {
++  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId         String   @map("outlet_id") @db.Uuid
++  departmentId     String   @map("department_id") @db.Uuid
++  employeeCode     String   @map("employee_code") // e.g. "E001"
++  name             String   // e.g. "Arun 1"
++  role             String   // e.g. "Cook", "Steward", "Captain"
++  monthlySalary    Decimal  @map("monthly_salary") @db.Decimal(12, 2)
++  employmentStatus String   @default("active") @map("employment_status")
++  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet     Outlet     @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
++
++  @@unique([outletId, employeeCode])
++  @@index([outletId])
++  @@index([departmentId])
++  @@map("employees")
++}
++
++// =============================================================================
++// 4. Organization-Level Menu & Recipe Master with Outlet Overrides
++// =============================================================================
++
++model Category {
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  categoryCode   String   @map("category_code") // e.g. "C01", "C02"
++  name           String   // e.g. "South Indian", "Breads", "Curries"
++  displayOrder   Int      @default(0) @map("display_order")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  products     Product[]
++
++  @@unique([organizationId, categoryCode])
++  @@map("categories")
++}
++
++enum PreparationType {
++  BATCH       @map("batch")
++  FRESH_DAILY @map("fresh_daily")
++}
++
++model Product {
++  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId      String          @map("organization_id") @db.Uuid
++  categoryId          String          @map("category_id") @db.Uuid
++  productCode         String          @map("product_code") // e.g. "P001", "P009"
++  name                String          // e.g. "Masala Dosa", "Meals"
++  defaultSellingPrice Decimal         @map("default_selling_price") @db.Decimal(10, 2)
++  foodCost            Decimal?        @map("food_cost") @db.Decimal(10, 2) // Nullable, never false zero
++  unit                String          @default("portion") // "portion", "piece", "glass"
++  preparationType     PreparationType @default(BATCH) @map("preparation_type")
++  isActive            Boolean         @default(true) @map("is_active")
++  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  category       Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
++  recipes        RecipeItem[]
++  outletSettings OutletProductSetting[]
++  wastageRecords WastageRecord[]
++  orderItems     SalesOrderItem[]
++
++  @@unique([organizationId, productCode])
++  @@index([organizationId, categoryId])
++  @@map("products")
++}
++
++model Ingredient {
++  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  organizationId String   @map("organization_id") @db.Uuid
++  ingredientCode String   @map("ingredient_code") // e.g. "I001"
++  name           String   // e.g. "Rice", "Toor Dal", "Ghee"
++  unit           String   // e.g. "kg", "liter"
++  defaultCost    Decimal  @map("default_cost") @db.Decimal(12, 2)
++  isActive       Boolean  @default(true) @map("is_active")
++  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
++  recipeItems  RecipeItem[]
++
++  @@unique([organizationId, ingredientCode])
++  @@map("ingredients")
++}
++
++model RecipeItem {
++  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  productId       String   @map("product_id") @db.Uuid
++  ingredientId    String   @map("ingredient_id") @db.Uuid
++  quantityPerUnit Decimal  @map("quantity_per_unit") @db.Decimal(10, 4) // e.g. 0.18 kg Rice for Meals
++
++  product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
++  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
++
++  @@unique([productId, ingredientId])
++  @@index([productId])
++  @@map("recipe_items")
++}
++
++model OutletProductSetting {
++  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId         String   @map("outlet_id") @db.Uuid
++  productId        String   @map("product_id") @db.Uuid
++  priceOverride    Decimal? @map("price_override") @db.Decimal(10, 2) // Nullable; falls back to defaultSellingPrice
++  isAvailable      Boolean  @default(true) @map("is_available")
++  petpoojaItemId   String?  @map("petpooja_item_id") // External POS Item ID mapping per outlet
++  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet  Outlet  @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
++
++  @@unique([outletId, productId])
++  @@index([outletId])
++  @@map("outlet_product_settings")
++}
++
++// =============================================================================
++// 5. Operational Records (Attributed to UserAccount)
++// =============================================================================
++
++model WastageRecord {
++  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId         String   @map("outlet_id") @db.Uuid
++  productId        String   @map("product_id") @db.Uuid
++  recordedById     String   @map("recorded_by_id") @db.Uuid // Strict FK to user_accounts.id
++  date             DateTime @db.Date
++  preparedQuantity Decimal  @map("prepared_quantity") @db.Decimal(10, 3)
++  wastedQuantity   Decimal  @map("wasted_quantity") @db.Decimal(10, 3)
++  unitFoodCost     Decimal? @map("unit_food_cost") @db.Decimal(12, 2) // Server-populated, never trusted from client
++  estimatedCost    Decimal? @map("estimated_cost") @db.Decimal(12, 2) // Server-computed
++  reason           String   // e.g. "Over-preparation", "End-of-day unsold"
++  notes            String?
++  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet     Outlet      @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  product    Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
++  recordedBy UserAccount @relation("WastageRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
++
++  @@index([outletId, date])
++  @@index([recordedById])
++  @@map("wastage_records")
++}
++
++model BreakageRecord {
++  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId     String   @map("outlet_id") @db.Uuid
++  departmentId String   @map("department_id") @db.Uuid // Strict FK to departments.id
++  recordedById String   @map("recorded_by_id") @db.Uuid // Strict FK to user_accounts.id
++  date         DateTime @db.Date
++  item         String   // e.g. "Cup", "Dinner Plate", "Glass"
++  brokenQty    Int      @map("broken_qty")
++  unitCost     Decimal? @map("unit_cost") @db.Decimal(12, 2) // Server-populated, nullable if no replacement cost master exists
++  totalCost    Decimal? @map("total_cost") @db.Decimal(12, 2) // Server-computed, nullable
++  reason       String   // e.g. "Handling damage", "Dropped"
++  notes        String?
++  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
++  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
++
++  outlet     Outlet      @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  department Department  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
++  recordedBy UserAccount @relation("BreakageRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
++
++  @@index([outletId, date])
++  @@index([departmentId])
++  @@index([recordedById])
++  @@map("breakage_records")
++}
++
++// =============================================================================
++// 6. Normalized POS Sales Orders & Items
++// =============================================================================
++
++model SalesOrder {
++  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  outletId        String   @map("outlet_id") @db.Uuid
++  petpoojaOrderId String   @map("petpooja_order_id")
++  orderDate       DateTime @map("order_date") @db.Date
++  orderedAt       DateTime @map("ordered_at") @db.Timestamptz
++  orderType       String   @map("order_type") // DineIn, Delivery, Takeaway
++  status          String   @default("Success") // Petpooja order status: "Success", "Cancelled"
++  coreTotal       Decimal? @map("core_total") @db.Decimal(12, 2)
++  taxTotal        Decimal? @map("tax_total") @db.Decimal(12, 2)
++  discountTotal   Decimal? @map("discount_total") @db.Decimal(12, 2)
++  totalAmount     Decimal? @map("total_amount") @db.Decimal(12, 2)
++  financialStatus String   @default("pending") @map("financial_status")
++  matchingStatus  String   @default("unmatched") @map("matching_status")
++  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
++
++  outlet Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
++  items  SalesOrderItem[]
++
++  @@unique([outletId, petpoojaOrderId])
++  @@index([outletId, orderDate])
++  @@map("sales_orders")
++}
++
++model SalesOrderItem {
++  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
++  salesOrderId String   @map("sales_order_id") @db.Uuid
++  productId    String?  @map("product_id") @db.Uuid // Nullable if unmatched to master
++  itemName     String   @map("item_name")
++  quantity     Decimal  @db.Decimal(10, 3)
++  unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
++  totalAmount  Decimal  @map("total_amount") @db.Decimal(12, 2)
++  itemTax      Decimal? @map("item_tax") @db.Decimal(10, 2)
++  itemDiscount Decimal? @map("item_discount") @db.Decimal(10, 2)
++
++  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
++  product    Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
++
++  @@index([salesOrderId])
++  @@index([productId])
++  @@map("sales_order_items")
++}
