@@ -13,6 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TopSellingItemsChart } from "@/components/dashboard/top-selling-items-chart";
+import type { ItemSalesRanking } from "@/lib/analytics";
 import type { ConsolidatedDishEntry, ItemPerformanceData } from "@/lib/analytics/item-performance";
 import { inr, num } from "@/lib/format";
 
@@ -189,6 +191,19 @@ function SearchableDishTableCard({
 }
 
 export function ItemPerformanceSection({ data }: { data: ItemPerformanceData }) {
+  const adaptedTop10 = useMemo<ItemSalesRanking[]>(
+    () =>
+      data.topSelling.slice(0, 10).map((d) => ({
+        itemName: d.dishName,
+        productId: d.dishName,
+        quantitySold: d.totalQty,
+        revenue: d.amount,
+        averagePrice: d.totalQty > 0 ? d.amount / d.totalQty : 0,
+        revenueShare: 0,
+      })),
+    [data.topSelling]
+  );
+
   return (
     <section className="space-y-4">
       <div>
@@ -201,7 +216,12 @@ export function ItemPerformanceSection({ data }: { data: ItemPerformanceData }) 
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <TopSellingNightingaleCard items={data.topSelling} />
+        <TopSellingItemsChart
+          data={adaptedTop10}
+          title="Top Selling Items"
+          description={`Top ${adaptedTop10.length} consolidated dishes by total quantity`}
+          className=""
+        />
         <SearchableDishTableCard
           title="Lowest Selling Items"
           description="All non-zero dishes ranked by ascending total quantity"
