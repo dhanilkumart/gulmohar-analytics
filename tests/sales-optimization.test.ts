@@ -204,3 +204,35 @@ test("profitability cache key isolates organization, outlet, date range, and men
   assert.equal(s.menuType, "day_special");
   clearAnalyticsCacheForTests();
 });
+
+test("getItemSalesRanking filters by orderType (Dine-in, Takeaway, Delivery) without altering totals", async () => {
+  const modeSales = [
+    { bill_id: "m1", date: "2026-11-01", time: "12:00", order_type: "Dine-in", payment_method: "Cash", gross_amount: 100, discount: 0, net_amount: 100, tax: 5 },
+    { bill_id: "m2", date: "2026-11-01", time: "13:00", order_type: "Takeaway", payment_method: "UPI", gross_amount: 200, discount: 0, net_amount: 200, tax: 10 },
+    { bill_id: "m3", date: "2026-11-01", time: "14:00", order_type: "Delivery", payment_method: "Card", gross_amount: 300, discount: 0, net_amount: 300, tax: 15 },
+  ] as unknown as Sale[];
+
+  const modeItems = [
+    { bill_id: "m1", product_id: "p1", item_name: "Dosa", date: "2026-11-01", quantity: 2, amount: 100 },
+    { bill_id: "m2", product_id: "p2", item_name: "Dosa [T]", date: "2026-11-01", quantity: 3, amount: 200 },
+    { bill_id: "m3", product_id: "p3", item_name: "Dosa [D]", date: "2026-11-01", quantity: 4, amount: 300 },
+  ] as unknown as SaleItem[];
+
+  const [dineIn, takeaway, delivery] = await Promise.all([
+    getItemSalesRanking(RANGE, undefined, modeItems, { sales: modeSales, orderType: "Dine-in" }),
+    getItemSalesRanking(RANGE, undefined, modeItems, { sales: modeSales, orderType: "Takeaway" }),
+    getItemSalesRanking(RANGE, undefined, modeItems, { sales: modeSales, orderType: "Delivery" }),
+  ]);
+
+  assert.equal(dineIn.length, 1);
+  assert.equal(dineIn[0].itemName, "Dosa");
+  assert.equal(dineIn[0].quantitySold, 2);
+
+  assert.equal(takeaway.length, 1);
+  assert.equal(takeaway[0].itemName, "Dosa [T]");
+  assert.equal(takeaway[0].quantitySold, 3);
+
+  assert.equal(delivery.length, 1);
+  assert.equal(delivery[0].itemName, "Dosa [D]");
+  assert.equal(delivery[0].quantitySold, 4);
+});

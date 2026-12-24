@@ -320,9 +320,18 @@ export interface ItemSalesRanking {
 export async function getItemSalesRanking(
   range: DateRange,
   options?: SalesScope,
-  prefetchedSaleItems?: SaleItem[]
+  prefetchedSaleItems?: SaleItem[],
+  orderModeFilter?: { sales?: Sale[]; orderType?: "Dine-in" | "Delivery" | "Takeaway" }
 ): Promise<ItemSalesRanking[]> {
-  const saleItems = prefetchedSaleItems ?? await getSaleItemsInRange(range, options);
+  let saleItems = prefetchedSaleItems ?? await getSaleItemsInRange(range, options);
+
+  if (orderModeFilter?.orderType) {
+    const sales = orderModeFilter.sales ?? await getSalesInRange(range, options);
+    const allowedSaleIds = new Set(
+      sales.filter((s) => s.order_type === orderModeFilter.orderType).map((s) => s.bill_id)
+    );
+    saleItems = saleItems.filter((item) => allowedSaleIds.has(item.bill_id));
+  }
 
   const byName = new Map<
     string,

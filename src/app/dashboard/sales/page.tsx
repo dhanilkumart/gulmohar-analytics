@@ -80,6 +80,7 @@ async function getSalesPageData(range: DateRange, scope: SalesScope) {
         byOrderType,
         byPaymentMethod,
         itemRankings,
+        itemRankingsByMode,
       ] = await Promise.all([
         getSalesSummary(range, scope, { sales: salesInRange, saleItems: saleItemsInRange }),
         getSalesTrend(range, undefined, scope, salesInRange),
@@ -88,6 +89,11 @@ async function getSalesPageData(range: DateRange, scope: SalesScope) {
         getSalesByOrderType(range, scope, salesInRange),
         getSalesByPaymentMethod(range, scope, salesInRange),
         getItemSalesRanking(range, scope, saleItemsInRange),
+        Promise.all([
+          getItemSalesRanking(range, scope, saleItemsInRange, { sales: salesInRange, orderType: "Dine-in" }),
+          getItemSalesRanking(range, scope, saleItemsInRange, { sales: salesInRange, orderType: "Takeaway" }),
+          getItemSalesRanking(range, scope, saleItemsInRange, { sales: salesInRange, orderType: "Delivery" }),
+        ]).then(([dineIn, takeaway, delivery]) => ({ dineIn, takeaway, delivery })),
       ]);
 
       // Remaining independent DB queries in a single bounded batch
@@ -110,6 +116,7 @@ async function getSalesPageData(range: DateRange, scope: SalesScope) {
         productProfitability,
         categories,
         itemRankings,
+        itemRankingsByMode,
         kpiTrends,
       };
     })
@@ -425,7 +432,7 @@ async function SalesContent({
 
       {/* Top-selling items + category performance */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <TopSellingItemsChart data={current.itemRankings} />
+        <TopSellingItemsChart data={current.itemRankings} dataByMode={current.itemRankingsByMode} />
         <CategoryPerformanceChart data={categoryPerformanceData} />
       </div>
 
