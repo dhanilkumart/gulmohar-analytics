@@ -203,9 +203,17 @@ export function RevenueOrderTrendChart({
     };
 
     window.addEventListener("resize", handleResize);
+    const observer =
+      typeof ResizeObserver !== "undefined" && chartRef.current
+        ? new ResizeObserver(() => chart.resize())
+        : null;
+    if (observer && chartRef.current) {
+      observer.observe(chartRef.current);
+    }
 
     return () => {
       window.removeEventListener("resize", handleResize);
+      observer?.disconnect();
     };
   }, [
     categories,

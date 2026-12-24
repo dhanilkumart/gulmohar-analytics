@@ -26,7 +26,7 @@ import { MonthFilterDropdown } from "./month-filter-dropdown";
 
 type DashboardFilterMode = "filterByMonth" | "filterByAll";
 
-const DASHBOARD_FILTER_MODE: DashboardFilterMode = "filterByMonth";
+const DEFAULT_FILTER_MODE: DashboardFilterMode = "filterByAll";
 
 /**
  * Visual presets list for the left sidebar inside the modal.
@@ -62,10 +62,6 @@ function formatRangeLabel(resolved: ResolvedGlobalRange): string {
 }
 
 export function DateRangeControl() {
-  if (DASHBOARD_FILTER_MODE === "filterByMonth") {
-    return <MonthFilterDropdown />;
-  }
-
   return <FullDateRangeControl />;
 }
 
@@ -238,6 +234,7 @@ function FullDateRangeControl() {
               <Calendar
                 mode="range"
                 numberOfMonths={2}
+                showOutsideDays={false}
                 selected={tempRange}
                 onSelect={handleCalendarSelect}
                 month={calendarMonth}
