@@ -1,0 +1,476 @@
+# Gulmohar Insights — Development & Deployment Handover
+
+**Handover date:** 15 December 2026  
+**Project:** Gulmohar Insights  
+**Repository:** https://github.com/dhanilkumart/gulmohar-analytics.git  
+**Production URL:** https://gulmohar.macific.com/  
+**Local development branch:** `dev`  
+**Production branch:** `main`  
+**Latest deployed commit:** `af25853`
+
+---
+
+## 1. Project Context
+
+Gulmohar Insights is a restaurant analytics dashboard integrated with Petpooja restaurant management software.
+
+The application provides analytics and operational insights based on restaurant sales, purchases, consumption, menu costing, operating expenses, wastage and other operational data.
+
+The application uses:
+- Next.js
+- React
+- Prisma
+- PostgreSQL
+- Docker
+- Petpooja API integration
+
+The application is deployed on a VPS using Docker Compose.
+
+## 2. Git Repository and Deployment Environment
+
+**Git repository**
+
+`https://github.com/dhanilkumart/gulmohar-analytics.git`
+
+**Local repository**
+
+`D:\Dhanil\Git Repositeries\gulmohar-analytic-dashboard`
+
+**VPS application directory**
+
+`/opt/apps/gulmohar-analytics`
+
+**Production Docker Compose file**
+
+`compose.prod.yaml`
+
+**Application container**
+
+`gulmohar-analytics`
+
+**Application port mapping**
+
+`127.0.0.1:8100 -> 3000/tcp`
+
+**Database container**
+
+`shared-postgres`
+
+Important deployment rule:
+- Deploy only the `gulmohar-analytics` application container.
+- Do not unnecessarily restart PostgreSQL.
+- Preserve the existing VPS-specific Compose configuration and `.env`.
+- Never overwrite production environment variables during deployment.
+
+## 3. Git Workflow Followed
+
+The agreed workflow is:
+
+1. Develop changes on `dev`.
+2. Test and verify the changes.
+3. Commit changes on `dev`.
+4. Push `dev` to GitHub.
+5. Switch to `main`.
+6. Fast-forward merge `dev` into `main`.
+7. Push `main`.
+8. Pull `main` on VPS.
+9. Build and recreate only the application container.
+
+The user prefers receiving one command at a time and sharing the output before proceeding.
+
+Do not stage everything using `git add .`. There may be unrelated audit documents, Excel files, database snapshots and scripts in the working directory. Stage only the intended files.
+
+## 4. Work Completed in This Development Cycle
+
+### A. Analytics and Sales Analytics caching
+
+Implemented a date-range-aware caching mechanism.
+
+New file:
+
+`src/lib/cache/analytics-cache.ts`
+
+The cache uses:
+- In-memory process-local storage.
+- Organization-specific cache keys.
+- Outlet-specific cache keys.
+- Date range (`from` and `to`) in cache keys.
+- Separate domains for Analytics and Sales.
+- Five-minute fresh cache period.
+- Thirty-minute garbage-collection lifetime.
+- Stale-while-revalidate behaviour.
+- In-flight request deduplication.
+- Expired-entry cleanup.
+- Targeted cache invalidation.
+
+Expected behaviour:
+
+1. First visit to a date range fetches data from the database.
+2. Returning to the same range within the fresh period reuses cached data.
+3. Returning after the fresh period can immediately receive stale data while the cache refreshes in the background.
+4. Expired or missing cache entries trigger a fresh fetch.
+5. Changing the date range, outlet or organization uses a different cache entry.
+
+Integrated into:
+
+- `src/app/dashboard/analytics/page.tsx`
+- `src/app/dashboard/sales/page.tsx`
+
+### B. Cache invalidation
+
+Cache invalidation was connected to successful data mutation workflows.
+
+Files modified:
+
+- `src/app/api/dashboard/mapping/route.ts`
+- `src/app/api/dashboard/menu-cost/route.ts`
+- `src/app/api/dashboard/operating-expenses/route.ts`
+- `src/app/api/dashboard/purchases-consumption/route.ts`
+- `src/app/api/dashboard/wastage/route.ts`
+
+Invalidation behaviour implemented:
+
+| Mutation | Cache invalidation |
+|---|---|
+| Mapping save | Analytics and Sales |
+| Menu cost creation | Analytics and Sales |
+| Purchase create/update/delete | Analytics |
+| Operating expense create/update/delete | Analytics |
+| Wastage creation | Analytics |
+
+Important: These are the invalidation hooks reported by the implementation. Petpooja sales synchronization and any other sales-data mutation paths were not confirmed as covered. Verify these before considering invalidation coverage complete.
+
+### C. Cache tests
+
+New file:
+
+`tests/analytics-cache.test.ts`
+
+Five tests were reported as passing:
+
+1. Fresh cache hit.
+2. Stale-while-revalidate.
+3. Expired cache deletion.
+4. Concurrent request deduplication.
+5. Targeted invalidation and organization/outlet isolation.
+
+Previously executed successfully:
+
+`npx tsx --test tests/analytics-cache.test.ts`
+
+Result: 5/5 passed.
+
+Also reported successful:
+
+`npx tsc --noEmit`
+
+`npm run build`
+
+### D. Loading skeletons
+
+A reusable dashboard loading skeleton was introduced.
+
+New file:
+
+`src/components/layout/dashboard-loading-skeleton.tsx`
+
+Supported variants:
+
+- `analytics`
+- `cards`
+- `table`
+
+Loading skeletons were added to these routes:
+
+- Analytics
+- Sales
+- Profit & Loss
+- Profitability
+- Purchases & Consumption
+- Operating Expenses
+- Wastage
+- Breakage
+- Mapping
+- Master Data
+- Menu Cost
+- Users
+- Activity Logs
+
+These provide immediate loading feedback while route data is being prepared.
+
+### E. Sales Analytics performance
+
+The Sales Analytics page had multiple database operations running concurrently.
+
+The data-fetching structure was reorganized into three sequential stages, with four operations per stage, to reduce simultaneous database pressure.
+
+The Analytics page also received staged database fetching in an earlier optimization.
+
+The Prisma client reuse fix was previously committed and deployed in:
+
+`1c75fbc fix(analytics): prevent Prisma connection pool exhaustion`
+
+The fix ensures Prisma client reuse through the global client reference in:
+
+`src/lib/db/client.ts`
+
+These changes address database connection-pool pressure.
+
+### F. Wastage Register UI
+
+The Wastage Register table layout was updated to match the shared Card-based layout used in Purchases and Operating Expenses.
+
+File:
+
+`src/components/dashboard/wastage-records-table.tsx`
+
+The user reviewed the result and confirmed that the table was fine.
+
+---
+
+## 5. Git Commit and Production Deployment
+
+### Latest commit
+
+`af25853`
+
+Commit message:
+
+`feat: add date-range caching and mutation invalidation`
+
+### Git operations completed
+
+- Changes committed on `dev`.
+- Pushed to `origin/dev`.
+- Switched to `main`.
+- Fast-forward merged `dev` into `main`.
+- Pushed `main` to GitHub.
+
+GitHub main was updated successfully:
+
+`4b6dd24 -> af25853`
+
+### Production deployment completed
+
+VPS command used to pull the latest code:
+
+```bash
+git pull --ff-only origin main
+```
+
+Docker build:
+
+```bash
+sudo docker compose -f compose.prod.yaml build --no-cache gulmohar-analytics
+```
+
+Application recreation:
+
+```bash
+sudo docker compose -f compose.prod.yaml up -d --no-deps gulmohar-analytics
+```
+
+The build completed successfully.
+
+Only the application container was recreated. PostgreSQL was not restarted.
+
+### Deployment verification
+
+Login endpoint:
+
+```bash
+curl -s -o /dev/null -w "Login HTTP: %{http_code}\n" http://127.0.0.1:8100/login
+```
+
+Result:
+
+`Login HTTP: 200`
+
+Docker status showed:
+
+- `gulmohar-analytics` running.
+- Port mapping `127.0.0.1:8100 -> 3000/tcp`.
+
+Application logs:
+
+```bash
+sudo docker logs --since 5m gulmohar-analytics 2>&1 | tail -100
+```
+
+Output:
+
+```text
+▲ Next.js 16.3.4
+- Local:         http://localhost:3000
+- Network:       http://0.0.0.0:3000
+✓ Ready in 0ms
+✓ Running next.config took 1.9ms
+```
+
+No startup errors were observed.
+
+**Deployment status: Successful.**
+
+---
+
+## 6. Client Review and Communication
+
+The production dashboard is available at:
+
+`https://gulmohar.macific.com/`
+
+A client review message was prepared explaining the current version and requesting feedback.
+
+The client was asked to:
+
+1. Review the dashboard using both Admin and Staff access.
+2. Explore the available pages.
+3. Manually add purchase and consumption entries.
+4. Review how those entries affect Analytics.
+5. Review KPI calculations using the View Details option.
+6. Check the Mapping page and identify Petpooja API/menu-master mismatches.
+7. Report issues, concerns, mismatches and suggestions.
+
+The message also explains that:
+- Automatic purchase and consumption retrieval from Petpooja is planned for the next phase.
+- Petpooja API/menu-master mismatches are still being addressed.
+- A dedicated Mapping page has been developed to identify and resolve these mismatches.
+- Current server capacity is limited, and performance may require a VPS upgrade as data volume and usage increase.
+
+**Security note:** Login credentials were shared in the client message during this conversation. Do not repeat them in future handover documents or ordinary project discussions. Rotate temporary review passwords after the client review.
+
+---
+
+## 7. Pending Verification
+
+The deployment is successful, but the following functional checks have not yet been confirmed in production.
+
+### A. Analytics cache behaviour
+
+- Open Analytics for a date range.
+- Wait for the data to load.
+- Navigate to another page.
+- Return to the same date range.
+- Check whether the cached response is reused.
+- Change the date range and verify fresh data loads.
+
+### B. Sales Analytics cache behaviour
+
+Repeat the same test on Sales Analytics.
+
+### C. Mutation invalidation
+
+Test the following:
+- Create or update a purchase.
+- Create or update an operating expense.
+- Add wastage.
+- Update menu costing.
+- Save a mapping.
+
+Verify that the relevant analytics refresh rather than continuing to show outdated values.
+
+### D. Petpooja sales synchronization
+
+Check whether the Petpooja sales sync process invalidates Sales Analytics cache after inserting or updating sales data. This was not confirmed in the latest implementation report.
+
+### E. Cache organization scope
+
+Review the cache-key construction in both Analytics and Sales pages.
+
+An earlier code diff showed:
+
+```ts
+organizationId: scope.organizationId ?? "default"
+```
+
+Confirm that this fallback was removed or that caching is safely bypassed when organization scope is missing. A shared fallback key must not allow different organizations to reuse the same cache entry.
+
+### F. Full client review
+
+Wait for the client's feedback and document:
+- Functional bugs.
+- KPI calculation concerns.
+- Data mismatches.
+- UI/UX suggestions.
+- Performance concerns.
+- Next-phase requirements.
+
+---
+
+## 8. Important Existing Project Context
+
+Gulmohar Insights has previously involved work on:
+
+- Petpooja API integration.
+- Sales data ingestion.
+- Purchase and consumption tracking.
+- Menu master mapping.
+- Dish costing and material cost.
+- Estimated Contribution KPI.
+- Profit & Loss analytics.
+- Operating expenses.
+- Wastage and breakage.
+- Item performance analytics.
+- Canonical dish mapping.
+- API/menu master mismatch monitoring.
+
+### Contribution calculation agreed with the client
+
+Food cost is the dish material cost from the menu costing data.
+
+Contribution is:
+
+`Contribution = Sales - Variable Cost (Material Cost)`
+
+Complimentary and cancelled orders are also included in material consumption calculations because materials may have been consumed.
+
+Contribution is not the same as net profit. Labour, rent and other operating expenses must also be considered when calculating profit.
+
+The Analytics KPI View Details section explains the calculations.
+
+---
+
+## 9. Working Instructions for the Next Chat
+
+Please follow these instructions:
+
+1. Continue from the current production state. Do not repeat completed deployment or Git operations unnecessarily.
+2. Latest deployed commit is `af25853`.
+3. Do not assume that production cache behaviour has been functionally verified.
+4. First address the pending cache-scope and Petpooja synchronization invalidation checks if the user wants to continue the caching task.
+5. Keep PostgreSQL running during application deployments.
+6. Do not overwrite production `.env` or VPS-specific Docker Compose configuration.
+7. Keep unrelated audit documents, Excel files, SQL files and schema snapshots untouched.
+8. Give one Codex prompt at a time for implementation work.
+9. Give one terminal command or a small logical command group at a time, and wait for the user's output.
+10. Prefer focused changes over unnecessary refactoring.
+11. Do not repeat previous audits unless a new change makes them necessary.
+12. After new development work, follow the established `dev -> main -> VPS` workflow.
+
+---
+
+## 10. Current Project Status
+
+| Area | Status |
+|---|---|
+| Date-range cache implementation | Implemented |
+| Analytics cache integration | Implemented |
+| Sales cache integration | Implemented |
+| Mutation invalidation | Implemented for reported workflows |
+| Cache automated tests | 5/5 passed |
+| TypeScript validation | Passed |
+| Production build | Passed |
+| Dashboard loading skeletons | Implemented |
+| Sales database fetching optimization | Implemented |
+| Wastage table UI update | Completed |
+| Git commit and push | Completed |
+| Production deployment | Successful |
+| Login endpoint | HTTP 200 |
+| Production cache functional test | Pending |
+| Cache organization-scope verification | Pending |
+| Petpooja sales-sync invalidation verification | Pending |
+| Client review and feedback | Awaiting |
+
+**Latest production version:** `af25853`
+
+**Next immediate action:** Perform functional cache and mutation-invalidation tests on the live dashboard, then collect the client's feedback.
