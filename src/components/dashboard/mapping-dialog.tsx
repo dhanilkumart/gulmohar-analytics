@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { isDaySpecialItemName } from "@/lib/mapping/day-special";
 import { FormDialog, FormField, FormSection } from "@/components/ui/form-kit";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -109,6 +110,9 @@ function MappingDialogInner({
   const [effectiveFrom, setEffectiveFrom] = useState(() =>
     new Date().toISOString().slice(0, 10)
   );
+  const [isDaySpecial, setIsDaySpecial] = useState(
+    () => item.menuType === "DAY_SPECIAL" || isDaySpecialItemName(item.itemName)
+  );
 
   const filteredProducts = products.filter((p) => {
     if (!productSearch.trim()) return true;
@@ -134,6 +138,7 @@ function MappingDialogInner({
             petpoojaItemId,
             materialCostPerServing: materialCost,
             effectiveFrom,
+            isDaySpecial,
             newProduct:
               mode === "create_new"
                 ? {
@@ -150,6 +155,16 @@ function MappingDialogInner({
         }
         if (data.reprocessError) {
           toast.warning(`Mapping saved, but reprocessing failed: ${data.reprocessError}`);
+        } else if (data.classificationStatus === "SKIPPED_SHARED") {
+          toast.warning(
+            data.classificationMessage ||
+              "Mapping saved, but Day Special classification was skipped because this product is shared."
+          );
+        } else if (data.classificationStatus === "PRESERVED_DAY_SPECIAL") {
+          toast.info(
+            data.classificationMessage ||
+              "Mapping saved. Existing Day Special classification on this product was preserved."
+          );
         } else {
           toast.success(
             `Mapping saved (${data.reprocessResult?.updatedCount ?? 0} historical rows updated)`
@@ -242,6 +257,23 @@ function MappingDialogInner({
             </FormField>
           </FormSection>
         )}
+
+        <FormSection title="Classification">
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border/70 bg-muted/20 px-3 py-2.5 text-sm">
+            <input
+              type="checkbox"
+              checked={isDaySpecial}
+              onChange={(e) => setIsDaySpecial(e.target.checked)}
+              className="mt-0.5 h-4 w-4 cursor-pointer rounded border-border accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <span className="space-y-0.5">
+              <span className="block font-medium text-foreground">Mark as Day Special</span>
+              <span className="block text-xs text-muted-foreground">
+                Day Specials are excluded from Lowest Selling and Non-moving items.
+              </span>
+            </span>
+          </label>
+        </FormSection>
 
         <FormSection title="Petpooja Identifier & Optional Costing">
           <FormField label="Petpooja Item ID (Outlet Mapping)">

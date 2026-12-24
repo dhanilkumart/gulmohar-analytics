@@ -291,6 +291,7 @@ export async function POST(request: Request) {
       petpoojaItemId,
       materialCostPerServing,
       effectiveFrom,
+      isDaySpecial,
       newProduct,
     } = body;
 
@@ -332,8 +333,14 @@ export async function POST(request: Request) {
     }
 
     let targetProductId = productId as string | undefined;
+    let classificationStatus: "APPLIED" | "PRESERVED_DAY_SPECIAL" | "SKIPPED_SHARED" = "APPLIED";
+    let classificationMessage: string | null = null;
 
     await prisma.$transaction(async (tx) => {
+      const trimmedPetpoojaId =
+        typeof petpoojaItemId === "string" && petpoojaItemId.trim()
+          ? petpoojaItemId.trim()
+          : cleanCode || null;
       if (action === "create_new") {
         if (!newProduct?.name?.trim() || !newProduct?.productCode?.trim() || !newProduct?.categoryId) {
           throw new Error("VALIDATION: Product name, product code, and category are required");
@@ -358,6 +365,7 @@ export async function POST(request: Request) {
             productCode: trimmedCode,
             name: String(newProduct.name).trim(),
             defaultSellingPrice: 0,
+            ...(isDaySpecial === true ? { menuType: "DAY_SPECIAL" } : {}),
             petpoojaShortCode: cleanCode || null,
             petpoojaName: cleanName,
             isActive: true,
@@ -391,14 +399,45 @@ export async function POST(request: Request) {
         if (!prod) {
           throw new Error("VALIDATION: Selected product not found in organization");
         }
+        if (isDaySpecial === true && prod.menuType === "NORMAL") {
+          const [otherSalesCount, otherOutletSettingCount] = await Promise.all([
+            tx.salesOrderItem.count({
+              where: {
+                productId: prod.id,
+                NOT: {
+                  itemName: cleanName,
+                  ...(cleanCode ? { petpoojaItemCode: cleanCode } : {}),
+                },
+              },
+            }),
+            tx.outletProductSetting.count({
+              where: {
+                productId: prod.id,
+                NOT: {
+                  outletId: outlet.id,
+                  ...(trimmedPetpoojaId ? { petpoojaItemId: trimmedPetpoojaId } : {}),
+                },
+              },
+            }),
+          ]);
+          if (otherSalesCount === 0 && otherOutletSettingCount === 0) {
+            await tx.product.update({
+              where: { id: prod.id },
+              data: { menuType: "DAY_SPECIAL" },
+            });
+          } else {
+            classificationStatus = "SKIPPED_SHARED";
+            classificationMessage =
+              "Mapping saved, but Day Special classification was skipped because this product is shared with other mappings.";
+          }
+        } else if (isDaySpecial !== true && prod.menuType === "DAY_SPECIAL") {
+          classificationStatus = "PRESERVED_DAY_SPECIAL";
+          classificationMessage =
+            "Mapping saved. Existing Day Special classification on this product was preserved.";
+        }
       } else {
         throw new Error("VALIDATION: Unsupported mapping action");
       }
-
-      const trimmedPetpoojaId =
-        typeof petpoojaItemId === "string" && petpoojaItemId.trim()
-          ? petpoojaItemId.trim()
-          : cleanCode || null;
 
       await tx.outletProductSetting.upsert({
         where: {
@@ -480,6 +519,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       productId: targetProductId,
+      classificationStatus,
+      classificationMessage,
       reprocessResult,
       reprocessError,
     });

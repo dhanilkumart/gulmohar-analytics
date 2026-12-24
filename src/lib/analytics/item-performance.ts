@@ -43,10 +43,7 @@ export function getOrderMode(itemName: string, menuType?: string | null): "dineI
   return "dineIn";
 }
 
-export function consolidateAndPartitionItemPerformance(
-  rows: RawProductPerformanceRow[],
-  topLimit = 10
-): ItemPerformanceData {
+function consolidateRows(rows: RawProductPerformanceRow[]): ConsolidatedDishEntry[] {
   const map = new Map<string, ConsolidatedDishEntry>();
 
   for (const r of rows) {
@@ -74,9 +71,26 @@ export function consolidateAndPartitionItemPerformance(
     entry.amount += r.amount;
   }
 
-  const all = Array.from(map.values());
+  return Array.from(map.values());
+}
+
+export function consolidateAndPartitionItemPerformance(
+  rows: RawProductPerformanceRow[],
+  topLimit = 10
+): ItemPerformanceData {
+  const all = consolidateRows(rows);
   const nonZero = all.filter((i) => i.totalQty > 0);
-  const nonMoving = all
+
+  const topSelling = [...nonZero]
+    .sort((a, b) => b.totalQty - a.totalQty || b.amount - a.amount || a.dishName.localeCompare(b.dishName))
+    .slice(0, topLimit);
+
+  // Exclude Day Specials from Lowest Selling and Non-moving, while preserving
+  // their quantities in Top Selling and overall canonical dish totals.
+  const regularAll = consolidateRows(rows.filter((r) => r.menuType !== "DAY_SPECIAL"));
+  const regularNonZero = regularAll.filter((i) => i.totalQty > 0);
+
+  const nonMoving = regularAll
     .filter((i) => i.totalQty <= 0)
     .map((i) => ({
       ...i,
@@ -88,11 +102,7 @@ export function consolidateAndPartitionItemPerformance(
     }))
     .sort((a, b) => a.dishName.localeCompare(b.dishName));
 
-  const topSelling = [...nonZero]
-    .sort((a, b) => b.totalQty - a.totalQty || b.amount - a.amount || a.dishName.localeCompare(b.dishName))
-    .slice(0, topLimit);
-
-  const lowestSelling = [...nonZero].sort(
+  const lowestSelling = [...regularNonZero].sort(
     (a, b) => a.totalQty - b.totalQty || a.amount - b.amount || a.dishName.localeCompare(b.dishName)
   );
 

@@ -97,3 +97,22 @@ export function getDashboardRouteMeta(pathname: string): DashboardRouteMeta {
   };
 }
 
+
+const GLOBAL_DATE_FILTER_ROUTES = [
+  "/dashboard",
+  "/dashboard/executive",
+  "/dashboard/sales",
+  "/dashboard/profitability",
+  "/dashboard/pl",
+  "/dashboard/reports",
+  "/dashboard/wastage",
+  "/dashboard/breakage",
+  "/dashboard/manpower",
+] as const;
+
+export function shouldShowGlobalDateFilter(pathname: string): boolean {
+  if (pathname === "/dashboard") return true;
+  return GLOBAL_DATE_FILTER_ROUTES.some(
+    (route) => route !== "/dashboard" && (pathname === route || pathname.startsWith(`${route}/`))
+  );
+}

@@ -9,7 +9,7 @@ import { Sidebar } from "./sidebar";
 import { DateRangeControl } from "./date-range-control";
 import { NotificationCenter } from "./notification-center";
 import { UserMenu } from "./user-menu";
-import { getDashboardRouteMeta } from "./dashboard-route-meta";
+import { getDashboardRouteMeta, shouldShowGlobalDateFilter } from "./dashboard-route-meta";
 
 /**
  * Global sticky header.
@@ -64,7 +64,7 @@ export function Header() {
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-        <DateRangeControl />
+        {shouldShowGlobalDateFilter(pathname) ? <DateRangeControl /> : null}
         <NotificationCenter />
         <UserMenu />
       </div>

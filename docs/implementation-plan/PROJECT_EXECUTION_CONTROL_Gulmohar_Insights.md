@@ -571,3 +571,76 @@ After every Codex task:
 5. User keeps the latest version in the repository and uploads it in a new conversation when needed.
 
 **The repository copy is the source of truth.** ChatGPT conversation memory is supplementary, not the project tracker.
+
+---
+
+## Execution Log — Day Special Mapping and Analytics (2026-12-24)
+
+- **Branch / Commit:** `dev` @ `a11679b` (uncommitted working-tree changes)
+- **Status:** IMPLEMENTED (pending user review; no commit/push/deploy)
+- **Affected Files:**
+  - `src/lib/mapping/day-special.ts` — Added `isDaySpecialItemName()` (`/^ds\s*-\s*/i`).
+  - `src/components/dashboard/mapping-dialog.tsx` — Added `Mark as Day Special` checkbox initialized from `item.menuType === "DAY_SPECIAL" || isDaySpecialItemName(item.itemName)`, sent `isDaySpecial` in `POST /api/dashboard/mapping`.
+  - `src/app/api/dashboard/mapping/route.ts` — Persists `menuType: "DAY_SPECIAL"` on `create_new` when `isDaySpecial === true`; on `link_existing`, updates `menuType` to `"DAY_SPECIAL"` only when `prod.menuType === "NORMAL"` and no other `salesOrderItem` records are mapped to that `Product`.
+  - `src/lib/analytics/item-performance.ts` — Updated `consolidateAndPartitionItemPerformance` so `topSelling` retains Normal + `DAY_SPECIAL` while `lowestSelling` and `nonMoving` exclude `DAY_SPECIAL` (handling mixed canonical dish variants).
+  - `tests/day-special.test.ts` — Added 4 focused tests for prefix detection and `consolidateAndPartitionItemPerformance`.
+- **Verification:**
+  - `node --import tsx --test tests/day-special.test.ts`: 4/4 passed.
+  - `npx tsc --noEmit`: passed.
+  - `npm run build`: passed.
+- **Remaining Risks / Limitations:**
+  - Browser UI verification and live database write verification were not performed in this run.
+  - Mapping API route persistence was verified by code inspection and TypeScript compilation, not live DB integration tests.
+
+### Day Special Safety Gap Fixes (2026-12-24)
+
+- **Shared-Product Guard (`src/app/api/dashboard/mapping/route.ts`):**
+  - Updated `link_existing` to check both `tx.salesOrderItem.count` (excluding current `itemName`/`petpoojaItemCode`) and `tx.outletProductSetting.count` (excluding current `outletId`/`petpoojaItemId`) before updating `Product.menuType` from `"NORMAL"` to `"DAY_SPECIAL"`.
+- **API & UI Feedback (`src/app/api/dashboard/mapping/route.ts`, `src/components/dashboard/mapping-dialog.tsx`):**
+  - Added backward-compatible `classificationStatus` (`"APPLIED" | "PRESERVED_DAY_SPECIAL" | "SKIPPED_SHARED"`) and `classificationMessage` to `POST /api/dashboard/mapping`.
+  - `MappingDialog` now displays `toast.warning` when reclassification is skipped on a shared product and `toast.info` when an existing `DAY_SPECIAL` classification is preserved.
+- **Verification:**
+  - `node --import tsx --test tests/day-special.test.ts`: 4/4 passed (exit code `0`).
+  - `npx tsc --noEmit`: passed (exit code `0`).
+  - `npm run build`: passed (exit code `0`).
+
+---
+
+## Future / Pending Implementations Reference
+
+- **Dedicated QA / Demo Environment** — Status: **Pending — Not Started**. Tracked in [PENDING_IMPLEMENTATIONS.md](PENDING_IMPLEMENTATIONS.md).
+
+### Day Special Dish Tab in Menu Cost (2026-12-24)
+
+- **API / Analytics (`src/lib/analytics/menu-cost.ts`):**
+  - Added `menuType` to `prisma.product.findMany` selection and returned `menuItems` objects.
+- **UI (`src/components/dashboard/menu-cost-dashboard.tsx`):**
+  - Added `Day Special Dish` as the final tab, filtering `filteredCostingItems` by `menuType === "DAY_SPECIAL"`.
+  - Reused the existing Dish Costing table, `Missing Cost` badge, and `Add Cost` / `Update Cost` dialog workflow, with an empty-state message when no Day Special dishes exist.
+- **Verification:**
+  - `node --import tsx --test tests/day-special.test.ts`: 4/4 passed (exit code `0`).
+  - `npx tsc --noEmit`: passed (exit code `0`).
+  - `npm run build`: passed (exit code `0`).
+
+### Global Date Filter Scope Cleanup (2026-12-24)
+
+- **Route-Based Visibility (`src/components/layout/dashboard-route-meta.ts`, `src/components/layout/header.tsx`):**
+  - Added `shouldShowGlobalDateFilter(pathname)` and gated `<DateRangeControl />` in `Header` so it renders only on `/dashboard`, `/dashboard/executive`, `/dashboard/sales`, `/dashboard/profitability`, `/dashboard/pl`, `/dashboard/reports`, `/dashboard/wastage`, `/dashboard/breakage`, and `/dashboard/manpower`.
+  - Hidden on `/dashboard/mapping`, `/dashboard/menu-cost`, `/dashboard/master-data`, `/dashboard/purchases-consumption`, `/dashboard/operating-expenses`, `/dashboard/users`, `/dashboard/activity-logs`, `/dashboard/documentation`, and `/orders`.
+- **Non-Analytics Dependency Audit:**
+  - Confirmed none of the 8 non-analytics `/dashboard/*` pages read `searchParams` or call `resolveDateRange()`.
+  - `/orders` retains `parseGlobalRangeParams` for `getOrdersPage` table/API compatibility while hiding the global header date picker.
+- **Verification:**
+  - `npx tsc --noEmit`: passed (exit code `0`).
+  - `npm run build`: passed (exit code `0`).
+
+### Independent Orders Date Filter & 30-Day Default (2026-12-24)
+
+- **Server Page (`src/app/orders/page.tsx`):**
+  - Removed `parseGlobalRangeParams()` dependency.
+  - Added `resolveOrdersRange(params)` which reads independent `ordersFrom` / `ordersTo` query params and defaults to `resolveDateRange({ preset: "last30Days" })`.
+- **Client Table (`src/components/orders/orders-page-client.tsx`):**
+  - Updated `navigate(page, dates)` to write `ordersFrom` and `ordersTo` instead of global `range`/`from`/`to`, preserving global analytics URL parameters untouched during Orders pagination and date-filter interactions.
+- **Verification:**
+  - `npx tsc --noEmit`: passed (exit code `0`).
+  - `npm run build`: passed (exit code `0`).

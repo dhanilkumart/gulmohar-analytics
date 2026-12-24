@@ -31,7 +31,7 @@ export function OrdersPageClient({ data, range }: { data: OrdersPageData; range:
   function navigate(page: number, dates?: DateRange) {
     const next = new URLSearchParams(searchParams.toString());
     next.set("page", String(page));
-    if (dates) { next.set("range", "custom"); next.set("from", dates.from); next.set("to", dates.to); }
+    if (dates) { next.set("ordersFrom", dates.from); next.set("ordersTo", dates.to); }
     startTransition(() => router.replace(`/orders?${next}`, { scroll: false }));
   }
 

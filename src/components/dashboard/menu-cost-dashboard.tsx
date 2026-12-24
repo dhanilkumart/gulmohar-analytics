@@ -16,6 +16,7 @@ interface MenuItemRow {
   id: string;
   name: string;
   productCode: string;
+  menuType?: string;
   categoryId: string;
   categoryName: string | null;
   sellingPrice: number;
@@ -220,6 +221,7 @@ export function MenuCostDashboard() {
           <TabsTrigger value="petpooja-mapping">Petpooja Mapping</TabsTrigger>
           <TabsTrigger value="dish-costing">Dish Costing</TabsTrigger>
           <TabsTrigger value="cost-history">Cost History</TabsTrigger>
+          <TabsTrigger value="day-special-dish">Day Special Dish</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
@@ -591,6 +593,78 @@ export function MenuCostDashboard() {
                   )}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="day-special-dish" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Day Special Dish</CardTitle>
+              <CardDescription>
+                Dishes classified as Day Special. Add or update dish costs without affecting Normal dish classification.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {(() => {
+                const daySpecialItems = filteredCostingItems.filter(
+                  (item) => item.menuType === "DAY_SPECIAL"
+                );
+                if (daySpecialItems.length === 0) {
+                  return (
+                    <div className="rounded-md border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                      No Day Special dishes found.
+                    </div>
+                  );
+                }
+                return (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-16">S.No.</TableHead>
+                        <TableHead>Dish Name</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Selling Price</TableHead>
+                        <TableHead>Current Dish Cost</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {daySpecialItems.map((item, idx) => (
+                        <TableRow key={item.id}>
+                          <TableCell className="text-muted-foreground">{idx + 1}</TableCell>
+                          <TableCell className="font-medium">{item.name}</TableCell>
+                          <TableCell>{item.categoryName ?? "—"}</TableCell>
+                          <TableCell>₹{item.sellingPrice.toFixed(2)}</TableCell>
+                          <TableCell>
+                            {item.currentCost !== null ? (
+                              `₹${item.currentCost.toFixed(2)}`
+                            ) : (
+                              <Badge variant="destructive">Missing Cost</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setCostForm({
+                                  materialCost: item.currentCost !== null ? String(item.currentCost) : "",
+                                  effectiveFrom: new Date().toISOString().slice(0, 10),
+                                  notes: "",
+                                });
+                                setCostDialog({ open: true, item });
+                              }}
+                            >
+                              {item.currentCost !== null ? "Update Cost" : "Add Cost"}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                );
+              })()}
             </CardContent>
           </Card>
         </TabsContent>
