@@ -120,9 +120,11 @@ export async function runDailySync(options: DailySyncOptions, history: SyncHisto
   if (state.running) await event({ event: "recovered_interrupted_run", outcome: "unfinished_targets_retained" });
 
   // Keep the cursor unchanged if the gap exceeds the configured window: never lose it.
-  const gapBlocked = !manual && state.lastCycleDate < earliest;
-  const missing = !manual && !gapBlocked && state.lastCycleDate < yesterday
-    ? syncDates(state.lastCycleDate, shiftSyncDate(yesterday, -1), options.maxBackfillDays).filter(date => !state.completedRecovery.includes(date)) : [];
+  // Treat a pre-2026-11-01 cursor as starting at PETPOOJA_MIN_SYNC_DATE, not as a gap error.
+  const effectiveLastCycleDate = state.lastCycleDate < PETPOOJA_MIN_SYNC_DATE ? PETPOOJA_MIN_SYNC_DATE : state.lastCycleDate;
+  const gapBlocked = !manual && effectiveLastCycleDate < earliest;
+  const missing = !manual && !gapBlocked && effectiveLastCycleDate < yesterday
+    ? syncDates(effectiveLastCycleDate, shiftSyncDate(yesterday, -1), options.maxBackfillDays).filter(date => !state.completedRecovery.includes(date)) : [];
   const primary = (manual ?? [yesterday, today]).filter(date => date >= PETPOOJA_MIN_SYNC_DATE);
   state.pending = [...new Set([...state.pending, ...missing, ...primary])].filter(date => date >= PETPOOJA_MIN_SYNC_DATE).sort();
   const recovery = state.pending.filter(date => !primary.includes(date) && date >= earliest).slice(0, options.maxRecoveryDates);

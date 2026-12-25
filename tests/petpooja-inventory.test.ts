@@ -736,3 +736,69 @@ test("runDailySync recovery generation excludes pre-Nov-1 dates, preserves >= No
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("runDailySync recovers all >= Nov-1 pending dates when lastCycleDate < 2026-11-01 and advances cursor", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { SyncHistory, runDailySync, shiftSyncDate } = await import("../src/lib/petpooja/daily-sync");
+
+  const dir = await mkdtemp(join(tmpdir(), "gulmohar-sync-cursor-"));
+  try {
+    const history = new SyncHistory(dir);
+    // 5 eligible pending dates >= 2026-11-01, lastCycleDate = 2026-10-25
+    await history.save({
+      version: 1,
+      binding: "b-cur",
+      lastCycleDate: "2026-10-25",
+      pending: ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"],
+      completedRecovery: [],
+      running: null,
+    });
+
+    const synced: string[] = [];
+    const okSync = async (date: string) => {
+      synced.push(date);
+      return {
+        success: true,
+        orderDate: date,
+        totalOrdersReceived: 0,
+        created: 0,
+        updated: 0,
+        skipped: 0,
+        failed: 0,
+        pagesFetched: 1,
+        unmappedItems: 0,
+        durationMs: 1,
+        errors: [],
+      };
+    };
+
+    const runOpts = {
+      binding: "b-cur",
+      now: new Date("2026-11-07T17:30:00.000Z"), // 23:00 IST on 2026-11-07
+      startDate: "2026-11-01",
+      maxBackfillDays: 60,
+      maxRecoveryDates: 3,
+      signal: new AbortController().signal,
+    };
+
+    // Run 1: recovers 3 pending dates (Nov 1, 2, 3) + primary (Nov 6, 7); Nov 4, 5 remain pending
+    const code1 = await runDailySync(runOpts, history, okSync);
+    assert.equal(code1, 2);
+    assert.equal(synced.some((d) => d < "2026-11-01"), false);
+
+    // Run 2: recovers remaining 2 pending dates (Nov 4, 5) -> all pending cleared -> cursor advances to 2026-11-07, exit 0
+    const code2 = await runDailySync(runOpts, history, okSync);
+    assert.equal(code2, 0);
+    assert.equal(synced.some((d) => d < "2026-11-01"), false);
+
+    const finalState = await history.load("b-cur", "2026-11-01");
+    assert.equal(finalState.lastCycleDate, "2026-11-07");
+    assert.deepEqual(finalState.pending, []);
+    void shiftSyncDate;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
