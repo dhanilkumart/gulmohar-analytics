@@ -100,13 +100,17 @@ export interface DailySyncOptions {
   signal: AbortSignal;
 }
 
+export const PETPOOJA_MIN_SYNC_DATE = "2026-11-01";
+
 export async function runDailySync(options: DailySyncOptions, history: SyncHistory,
   syncDate: (date: string) => Promise<PetpoojaSyncResult>): Promise<number> {
   const today = istDate(options.now);
   const yesterday = shiftSyncDate(today, -1);
-  const earliest = shiftSyncDate(today, -options.maxBackfillDays);
-  const baseline = options.startDate ?? today;
-  if (!validSyncDate(baseline) || baseline > today) throw new Error("invalid_baseline");
+  const rawEarliest = shiftSyncDate(today, -options.maxBackfillDays);
+  const earliest = rawEarliest < PETPOOJA_MIN_SYNC_DATE ? PETPOOJA_MIN_SYNC_DATE : rawEarliest;
+  const rawBaseline = options.startDate ?? today;
+  if (!validSyncDate(rawBaseline) || rawBaseline > today) throw new Error("invalid_baseline");
+  const baseline = rawBaseline < PETPOOJA_MIN_SYNC_DATE ? PETPOOJA_MIN_SYNC_DATE : rawBaseline;
   const manual = options.manual ? syncDates(options.manual.from, options.manual.to, options.maxBackfillDays) : null;
   if (manual && (manual[0] < earliest || manual.at(-1)! > today)) throw new Error("backfill_limit");
   const state = await history.load(options.binding, baseline);
@@ -119,8 +123,8 @@ export async function runDailySync(options: DailySyncOptions, history: SyncHisto
   const gapBlocked = !manual && state.lastCycleDate < earliest;
   const missing = !manual && !gapBlocked && state.lastCycleDate < yesterday
     ? syncDates(state.lastCycleDate, shiftSyncDate(yesterday, -1), options.maxBackfillDays).filter(date => !state.completedRecovery.includes(date)) : [];
-  const primary = manual ?? [yesterday, today];
-  state.pending = [...new Set([...state.pending, ...missing, ...primary])].sort();
+  const primary = (manual ?? [yesterday, today]).filter(date => date >= PETPOOJA_MIN_SYNC_DATE);
+  state.pending = [...new Set([...state.pending, ...missing, ...primary])].filter(date => date >= PETPOOJA_MIN_SYNC_DATE).sort();
   const recovery = state.pending.filter(date => !primary.includes(date) && date >= earliest).slice(0, options.maxRecoveryDates);
   const targets = manual ?? [...primary, ...recovery];
   state.running = runId;

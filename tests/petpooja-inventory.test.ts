@@ -576,3 +576,163 @@ test("Sales exception isolation: inventory datasets still execute and final exit
   assert.equal(consumptionCalled, true);
   assert.equal(finalExitCode, 1);
 });
+
+
+test("runDailySync enforces 2026-11-01 minimum date across manual, SYNC_START_DATE, and recovery", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { SyncHistory, runDailySync } = await import("../src/lib/petpooja/daily-sync");
+
+  const dir = await mkdtemp(join(tmpdir(), "gulmohar-sync-min-"));
+  try {
+    const history = new SyncHistory(dir);
+    const synced: string[] = [];
+    const okSync = async (date: string) => {
+      synced.push(date);
+      return {
+        success: true,
+        orderDate: date,
+        totalOrdersReceived: 0,
+        created: 0,
+        updated: 0,
+        skipped: 0,
+        failed: 0,
+        pagesFetched: 1,
+        unmappedItems: 0,
+        durationMs: 1,
+        errors: [],
+      };
+    };
+
+    // 1. Manual request for 2026-10-31 must be rejected
+    await assert.rejects(
+      () =>
+        runDailySync(
+          {
+            binding: "b1",
+            now: new Date("2026-11-05T17:30:00.000Z"),
+            maxBackfillDays: 30,
+            maxRecoveryDates: 3,
+            manual: { from: "2026-10-31", to: "2026-11-01" },
+            signal: new AbortController().signal,
+          },
+          history,
+          okSync
+        ),
+      (err: unknown) => err instanceof Error && err.message === "backfill_limit"
+    );
+
+    // 2. Manual request for 2026-11-01 succeeds
+    const code = await runDailySync(
+      {
+        binding: "b1",
+        now: new Date("2026-11-05T17:30:00.000Z"),
+        maxBackfillDays: 30,
+        maxRecoveryDates: 3,
+        manual: { from: "2026-11-01", to: "2026-11-01" },
+        signal: new AbortController().signal,
+      },
+      history,
+      okSync
+    );
+    assert.equal(code, 0);
+    assert.deepEqual(synced, ["2026-11-01"]);
+
+    // 3. SYNC_START_DATE before 2026-11-01 clamps to 2026-11-01 and preserves >= 2026-11-01 pending
+    synced.length = 0;
+    const dir2 = await mkdtemp(join(tmpdir(), "gulmohar-sync-min2-"));
+    try {
+      const history2 = new SyncHistory(dir2);
+      await history2.save({
+        version: 1,
+        binding: "b2",
+        lastCycleDate: "2026-11-01",
+        pending: ["2026-10-31", "2026-11-02"],
+        completedRecovery: [],
+        running: null,
+      });
+      const code2 = await runDailySync(
+        {
+          binding: "b2",
+          now: new Date("2026-11-04T17:30:00.000Z"),
+          startDate: "2026-10-15",
+          maxBackfillDays: 30,
+          maxRecoveryDates: 3,
+          signal: new AbortController().signal,
+        },
+        history2,
+        okSync
+      );
+      assert.equal(code2, 0);
+      assert.equal(synced.includes("2026-10-31"), false);
+      assert.equal(synced.includes("2026-11-02"), true);
+    } finally {
+      await rm(dir2, { recursive: true, force: true });
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("runDailySync recovery generation excludes pre-Nov-1 dates, preserves >= Nov-1 pending, and respects maxRecoveryDates", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { SyncHistory, runDailySync } = await import("../src/lib/petpooja/daily-sync");
+
+  const dir = await mkdtemp(join(tmpdir(), "gulmohar-sync-rec-"));
+  try {
+    const history = new SyncHistory(dir);
+    await history.save({
+      version: 1,
+      binding: "b-rec",
+      lastCycleDate: "2026-10-30",
+      pending: ["2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03"],
+      completedRecovery: [],
+      running: null,
+    });
+
+    const synced: string[] = [];
+    const okSync = async (date: string) => {
+      synced.push(date);
+      return {
+        success: true,
+        orderDate: date,
+        totalOrdersReceived: 0,
+        created: 0,
+        updated: 0,
+        skipped: 0,
+        failed: 0,
+        pagesFetched: 1,
+        unmappedItems: 0,
+        durationMs: 1,
+        errors: [],
+      };
+    };
+
+    const code = await runDailySync(
+      {
+        binding: "b-rec",
+        now: new Date("2026-11-06T17:30:00.000Z"), // 23:00 IST on 2026-11-06
+        startDate: "2026-10-15",
+        maxBackfillDays: 30,
+        maxRecoveryDates: 2,
+        signal: new AbortController().signal,
+      },
+      history,
+      okSync
+    );
+
+    assert.equal(code, 2); // 2026-11-03 + 2026-11-04 still pending
+    assert.equal(synced.some((d) => d < "2026-11-01"), false);
+    assert.deepEqual(synced, ["2026-11-05", "2026-11-06", "2026-11-01", "2026-11-02"]);
+
+    const saved = await history.load("b-rec", "2026-11-06");
+    assert.equal(saved.pending.some((d) => d < "2026-11-01"), false);
+    assert.equal(saved.pending.includes("2026-11-03"), true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

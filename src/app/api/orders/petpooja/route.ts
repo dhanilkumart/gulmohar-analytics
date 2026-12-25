@@ -21,6 +21,9 @@ export async function POST(request: Request) {
     if (!isOrderDate(date)) {
       return NextResponse.json({ error: "Choose a valid order date" }, { status: 400, headers });
     }
+    if (date < "2026-11-01") {
+      return NextResponse.json({ error: "Orders before 2026-11-01 are outside the sync window." }, { status: 400, headers });
+    }
     const outlet = await prisma.outlet.findFirst({
       where: { id: context.outletId, organizationId: context.organizationId, isActive: true },
       select: { petpoojaRestId: true },
