@@ -9,6 +9,7 @@ import { SyncHistory, istDate, runDailySync, shiftSyncDate } from "../src/lib/pe
 import { SyncLockBusyError, withSyncLock } from "../src/lib/petpooja/sync-lock";
 import { retrySync, ScheduledPetpoojaClient } from "../src/lib/petpooja/sync-retry";
 import { PetpoojaSyncOrchestrator } from "../src/lib/petpooja/sync";
+import { runDailyInventorySync } from "../src/lib/petpooja/inventory-sync";
 import { PetpoojaResolver } from "../src/lib/petpooja/resolver";
 import { PetpoojaIngestionService, type IngestionPrismaClient, type IngestionTransactionClient } from "../src/lib/petpooja/ingestion-service";
 
@@ -68,7 +69,7 @@ export async function main(args = process.argv.slice(2), legacy = false): Promis
     const execute = async () => {
       const actual = await database.$queryRaw<{ database: string }[]>`SELECT current_database() AS database`;
       if (actual[0]?.database !== expectedDatabase) throw new Error("unexpected_database_target");
-      const outlet = await database.outlet.findUnique({ where: { code: restaurantConfig.outletCode }, select: { id: true, isActive: true, petpoojaRestId: true } });
+      const outlet = await database.outlet.findUnique({ where: { code: restaurantConfig.outletCode }, select: { id: true, organizationId: true, isActive: true, petpoojaRestId: true } });
       if (!outlet?.isActive || !outlet.petpoojaRestId || process.env.PETPOOJA_REST_ID !== outlet.petpoojaRestId) throw new Error("invalid_outlet_mapping");
       const api = new ScheduledPetpoojaClient(outlet.petpoojaRestId, retry, integer("SYNC_PAGE_TIMEOUT_MS", 30000, 100, 300000));
       api.validateConfig();
@@ -85,10 +86,46 @@ export async function main(args = process.argv.slice(2), legacy = false): Promis
       };
       const ingestion = new PetpoojaIngestionService(resilient, resolver);
       const orchestrator = new PetpoojaSyncOrchestrator(api, resolver, ingestion);
-      return runDailySync({ binding, now, startDate: process.env.SYNC_START_DATE, maxBackfillDays, maxRecoveryDates, manual, signal: abort.signal }, history,
-        date => orchestrator.syncDate(date, { signal: abort.signal }));
+      let salesExitCode = 1;
+      try {
+        salesExitCode = await runDailySync(
+          { binding, now, startDate: process.env.SYNC_START_DATE, maxBackfillDays, maxRecoveryDates, manual, signal: abort.signal },
+          history,
+          date => orchestrator.syncDate(date, { signal: abort.signal })
+        );
+      } catch (err) {
+        console.error(JSON.stringify({ event: "sales_sync_failed", error: err instanceof Error ? err.name : "unknown_error" }));
+        salesExitCode = 1;
+      }
+      if (manual) return salesExitCode;
+      const inv = await runDailyInventorySync({
+        prisma: database,
+        organizationId: outlet.organizationId,
+        outletId: outlet.id,
+        now,
+        retry,
+        signal: abort.signal,
+      });
+      return salesExitCode === 0 && inv.purchasesOk && inv.consumptionOk ? 0 : 1;
     };
-    process.exitCode = args.includes("--check") ? await execute() : await withSyncLock(url.toString(), durationMs, execute);
+    const runWithBoundedLockRetry = async () => {
+      const maxAttempts = 3;
+      const delayMs = 2000;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await withSyncLock(url.toString(), durationMs, execute);
+        } catch (err) {
+          if (!(err instanceof SyncLockBusyError) || attempt >= maxAttempts || abort.signal.aborted) throw err;
+          console.log(JSON.stringify({ event: "sync_lock_busy_retry", attempt, delayMs }));
+          await new Promise<void>((resolve, reject) => {
+            const onAbort = () => { clearTimeout(t); reject(new Error("interrupted")); };
+            const t = setTimeout(() => { abort.signal.removeEventListener("abort", onAbort); resolve(); }, delayMs);
+            abort.signal.addEventListener("abort", onAbort, { once: true });
+          });
+        }
+      }
+    };
+    process.exitCode = args.includes("--check") ? await execute() : await runWithBoundedLockRetry();
   } catch (error) {
     process.exitCode = abort.signal.aborted ? 130 : error instanceof SyncLockBusyError ? 75 : 1;
     const known = new Set(["invalid_arguments", "invalid_worker_configuration", "unexpected_database_target", "invalid_outlet_mapping", "backfill_limit", "invalid_dates", "invalid_baseline", "history_date_in_future", "history_read_failed", "invalid_history_state"]);

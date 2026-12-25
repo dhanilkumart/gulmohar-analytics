@@ -1,10 +1,15 @@
+import type { PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
+import { istDate, shiftSyncDate } from "./daily-sync";
 import {
+  clampInventoryFromDate,
   fetchAllConsumptionInvoices,
   fetchAllPurchaseInvoices,
+  resolveSharedInventoryCredentials,
   splitInventoryDateRangeIntoMonthlyBatches,
   type PetpoojaInventoryClientConfig,
 } from "./inventory-client";
+import type { RetryOptions } from "./sync-retry";
 
 export interface InventoryBatchResult {
   fromDate: string;
@@ -252,4 +257,146 @@ export async function getConsumptionDepartmentSummary(params: {
     paidAmount: Number(g._sum.paidAmount ?? 0),
     balance: Number(g._sum.balance ?? 0),
   }));
+}
+
+
+function isoToDdmmyyyy(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}-${m}-${y}`;
+}
+
+/**
+ * Computes the rolling 4-day IST inventory window ([today - 3 days, today])
+ * formatted as DD-MM-YYYY and clamped to >= 01-11-2026.
+ */
+export function computeDailyInventoryWindow(now: Date): { fromDate: string; toDate: string } {
+  const todayIso = istDate(now);
+  const startIso = shiftSyncDate(todayIso, -3);
+  return {
+    fromDate: clampInventoryFromDate(isoToDdmmyyyy(startIso)),
+    toDate: clampInventoryFromDate(isoToDdmmyyyy(todayIso)),
+  };
+}
+
+export async function runDailyInventorySync(params: {
+  prisma: PrismaClient;
+  organizationId: string;
+  outletId: string;
+  now: Date;
+  retry?: RetryOptions;
+  signal?: AbortSignal;
+  config?: PetpoojaInventoryClientConfig;
+  log?: (event: Record<string, unknown>) => void;
+}): Promise<{ purchasesOk: boolean; consumptionOk: boolean }> {
+  const log = params.log ?? ((event: Record<string, unknown>) => console.log(JSON.stringify(event)));
+  const startedAt = Date.now();
+  const window = computeDailyInventoryWindow(params.now);
+
+  try {
+    resolveSharedInventoryCredentials(params.config);
+  } catch {
+    log({
+      event: "inventory_credentials_missing",
+      fromDate: window.fromDate,
+      toDate: window.toDate,
+      durationMs: Date.now() - startedAt,
+    });
+    return { purchasesOk: false, consumptionOk: false };
+  }
+
+  const clientConfig: PetpoojaInventoryClientConfig = {
+    ...params.config,
+    retry: params.retry ?? params.config?.retry,
+    signal: params.signal ?? params.config?.signal,
+  };
+
+  let purchasesOk = false;
+  let consumptionOk = false;
+  let purchasesFetched = 0;
+  let purchasesUpserted = 0;
+  let consumptionFetched = 0;
+  let consumptionUpserted = 0;
+
+  const pStart = Date.now();
+  log({ event: "inventory_dataset_start", dataset: "purchases", fromDate: window.fromDate, toDate: window.toDate });
+  try {
+    const res = await syncPurchaseInvoices({
+      organizationId: params.organizationId,
+      outletId: params.outletId,
+      fromDate: window.fromDate,
+      toDate: window.toDate,
+      config: clientConfig,
+    });
+    purchasesOk = true;
+    purchasesFetched = res.recordsFetched;
+    purchasesUpserted = res.upsertedCount;
+    log({
+      event: "inventory_dataset_success",
+      dataset: "purchases",
+      fromDate: window.fromDate,
+      toDate: window.toDate,
+      recordsFetched: res.recordsFetched,
+      upsertedCount: res.upsertedCount,
+      pagesFetched: res.pagesFetched,
+      durationMs: Date.now() - pStart,
+    });
+  } catch (err) {
+    log({
+      event: "inventory_dataset_failed",
+      dataset: "purchases",
+      fromDate: window.fromDate,
+      toDate: window.toDate,
+      error: err instanceof Error ? err.name : "unknown_error",
+      durationMs: Date.now() - pStart,
+    });
+  }
+
+  const cStart = Date.now();
+  log({ event: "inventory_dataset_start", dataset: "consumption", fromDate: window.fromDate, toDate: window.toDate });
+  try {
+    const res = await syncConsumptionInvoices({
+      organizationId: params.organizationId,
+      outletId: params.outletId,
+      fromDate: window.fromDate,
+      toDate: window.toDate,
+      config: clientConfig,
+    });
+    consumptionOk = true;
+    consumptionFetched = res.recordsFetched;
+    consumptionUpserted = res.upsertedCount;
+    log({
+      event: "inventory_dataset_success",
+      dataset: "consumption",
+      fromDate: window.fromDate,
+      toDate: window.toDate,
+      recordsFetched: res.recordsFetched,
+      upsertedCount: res.upsertedCount,
+      pagesFetched: res.pagesFetched,
+      durationMs: Date.now() - cStart,
+    });
+  } catch (err) {
+    log({
+      event: "inventory_dataset_failed",
+      dataset: "consumption",
+      fromDate: window.fromDate,
+      toDate: window.toDate,
+      error: err instanceof Error ? err.name : "unknown_error",
+      durationMs: Date.now() - cStart,
+    });
+  }
+
+  log({
+    event: "inventory_sync_summary",
+    fromDate: window.fromDate,
+    toDate: window.toDate,
+    purchasesOk,
+    consumptionOk,
+    purchasesFetched,
+    purchasesUpserted,
+    consumptionFetched,
+    consumptionUpserted,
+    durationMs: Date.now() - startedAt,
+  });
+
+  return { purchasesOk, consumptionOk };
 }

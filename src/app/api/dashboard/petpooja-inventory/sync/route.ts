@@ -3,6 +3,7 @@ import { restaurantConfig } from "@/config/restaurant";
 import { getCurrentUser } from "@/lib/auth/scope";
 import { canManageMasterData } from "@/lib/auth/permissions";
 import { invalidateAnalyticsCache } from "@/lib/cache/analytics-cache";
+import { SyncLockBusyError, withSyncLock } from "@/lib/petpooja/sync-lock";
 import { prisma } from "@/lib/db/client";
 import { clampInventoryFromDate } from "@/lib/petpooja/inventory-client";
 import {
@@ -66,60 +67,79 @@ export async function POST(request: Request) {
 
     activeSyncLocks.add(lockKey);
     try {
-      const results: InventorySyncResult[] = [];
-      const errors: Array<{ set: "purchases" | "consumption"; message: string }> = [];
+      const databaseUrl = process.env.DATABASE_URL;
+      if (!databaseUrl) {
+        return NextResponse.json(
+          { error: "Database configuration missing." },
+          { status: 500 }
+        );
+      }
+      const runSync = async () => {
+        const results: InventorySyncResult[] = [];
+        const errors: Array<{ set: "purchases" | "consumption"; message: string }> = [];
 
-      if (target === "purchases" || target === "both") {
-        try {
-          results.push(
-            await syncPurchaseInvoices({
-              organizationId: user.organizationId,
-              outletId: outlet.id,
-              fromDate,
-              toDate,
-            })
-          );
-        } catch (err) {
-          errors.push({
-            set: "purchases",
-            message: err instanceof Error ? err.message : "Purchase sync failed.",
-          });
+        if (target === "purchases" || target === "both") {
+          try {
+            results.push(
+              await syncPurchaseInvoices({
+                organizationId: user.organizationId,
+                outletId: outlet.id,
+                fromDate,
+                toDate,
+              })
+            );
+          } catch (err) {
+            errors.push({
+              set: "purchases",
+              message: err instanceof Error ? err.message : "Purchase sync failed.",
+            });
+          }
         }
-      }
 
-      if (target === "consumption" || target === "both") {
-        try {
-          results.push(
-            await syncConsumptionInvoices({
-              organizationId: user.organizationId,
-              outletId: outlet.id,
-              fromDate,
-              toDate,
-            })
-          );
-        } catch (err) {
-          errors.push({
-            set: "consumption",
-            message: err instanceof Error ? err.message : "Consumption sync failed.",
-          });
+        if (target === "consumption" || target === "both") {
+          try {
+            results.push(
+              await syncConsumptionInvoices({
+                organizationId: user.organizationId,
+                outletId: outlet.id,
+                fromDate,
+                toDate,
+              })
+            );
+          } catch (err) {
+            errors.push({
+              set: "consumption",
+              message: err instanceof Error ? err.message : "Consumption sync failed.",
+            });
+          }
         }
-      }
 
-      if (results.length > 0) {
-        invalidateAnalyticsCache(user.organizationId);
-      }
+        if (results.length > 0) {
+          invalidateAnalyticsCache(user.organizationId);
+        }
 
-      const status = errors.length > 0 && results.length === 0 ? 502 : 200;
-      return NextResponse.json(
-        {
-          success: errors.length === 0,
-          fromDate,
-          toDate,
-          results,
-          errors,
-        },
-        { status }
-      );
+        const status = errors.length > 0 && results.length === 0 ? 502 : 200;
+        return NextResponse.json(
+          {
+            success: errors.length === 0,
+            fromDate,
+            toDate,
+            results,
+            errors,
+          },
+          { status }
+        );
+      };
+
+      return await withSyncLock(databaseUrl, 1800_000, runSync);
+    } catch (err) {
+      if (err instanceof SyncLockBusyError) {
+        return NextResponse.json(
+          { error: "A sync for this outlet and dataset is already in progress." },
+          { status: 409 }
+        );
+      }
+      throw err;
     } finally {
       activeSyncLocks.delete(lockKey);
     }

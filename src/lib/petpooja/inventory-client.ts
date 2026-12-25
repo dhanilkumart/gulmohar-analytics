@@ -6,6 +6,7 @@ import {
   PetpoojaPaginationError,
   PetpoojaTimeoutError,
 } from "./get-orders-client";
+import { retrySync, type RetryOptions } from "./sync-retry";
 
 export const DEFAULT_GET_PURCHASE_ENDPOINT =
   "https://api.petpooja.com/V1/thirdparty/get_purchase/";
@@ -25,6 +26,8 @@ export interface PetpoojaInventoryClientConfig {
   timeoutMs?: number;
   maxPages?: number;
   fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
+  retry?: RetryOptions;
 }
 
 export interface RawPetpoojaPurchaseRecord {
@@ -269,13 +272,16 @@ async function postPetpoojaInventoryPage<T>(
   const timeoutMs = config?.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const signal = config?.signal
+    ? AbortSignal.any([controller.signal, config.signal])
+    : controller.signal;
 
   try {
     const res = await fetchFn(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-      signal: controller.signal,
+      signal,
     });
     if (!res.ok) {
       throw new PetpoojaHttpError(res.status, res.statusText, await res.text().catch(() => undefined));
@@ -310,19 +316,21 @@ export async function fetchAllPurchaseInvoices(params: {
   let pagesFetched = 0;
 
   for (let page = 0; page < maxPages; page++) {
-    const res = await postPetpoojaInventoryPage<{ purchases?: RawPetpoojaPurchaseRecord[] }>(
-      endpoint,
-      {
-        app_key: creds.appKey,
-        app_secret: creds.appSecret,
-        access_token: creds.accessToken,
-        menuSharingCode: creds.menuSharingCode,
-        from_date: effectiveFromDate,
-        to_date: params.toDate,
-        refId,
-      },
-      params.config
-    );
+    const sendPage = () =>
+      postPetpoojaInventoryPage<{ purchases?: RawPetpoojaPurchaseRecord[] }>(
+        endpoint,
+        {
+          app_key: creds.appKey,
+          app_secret: creds.appSecret,
+          access_token: creds.accessToken,
+          menuSharingCode: creds.menuSharingCode,
+          from_date: effectiveFromDate,
+          to_date: params.toDate,
+          refId,
+        },
+        params.config
+      );
+    const res = params.config?.retry ? await retrySync(sendPage, params.config.retry) : await sendPage();
     pagesFetched++;
     const batch = Array.isArray(res.purchases) ? res.purchases : [];
     if (batch.length === 0) break;
@@ -361,20 +369,22 @@ export async function fetchAllConsumptionInvoices(params: {
   let pagesFetched = 0;
 
   for (let page = 0; page < maxPages; page++) {
-    const res = await postPetpoojaInventoryPage<{ sales?: RawPetpoojaConsumptionRecord[] }>(
-      endpoint,
-      {
-        app_key: creds.appKey,
-        app_secret: creds.appSecret,
-        access_token: creds.accessToken,
-        menuSharingCode: creds.menuSharingCode,
-        from_date: effectiveFromDate,
-        to_date: params.toDate,
-        refId,
-        slType: "sale",
-      },
-      params.config
-    );
+    const sendPage = () =>
+      postPetpoojaInventoryPage<{ sales?: RawPetpoojaConsumptionRecord[] }>(
+        endpoint,
+        {
+          app_key: creds.appKey,
+          app_secret: creds.appSecret,
+          access_token: creds.accessToken,
+          menuSharingCode: creds.menuSharingCode,
+          from_date: effectiveFromDate,
+          to_date: params.toDate,
+          refId,
+          slType: "sale",
+        },
+        params.config
+      );
+    const res = params.config?.retry ? await retrySync(sendPage, params.config.retry) : await sendPage();
     pagesFetched++;
     const batch = Array.isArray(res.sales) ? res.sales : [];
     if (batch.length === 0) break;

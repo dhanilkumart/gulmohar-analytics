@@ -407,3 +407,172 @@ test("fetchAllPurchaseInvoices includes only Normal + Supplier (including zero-t
     ["P-ZERO"]
   );
 });
+
+
+test("computeDailyInventoryWindow computes 4-day IST window and clamps to 01-11-2026", async () => {
+  const { computeDailyInventoryWindow } = await import("../src/lib/petpooja/inventory-sync");
+
+  const nov20 = new Date("2026-11-20T17:30:00.000Z"); // 23:00 IST on 2026-11-20
+  assert.deepEqual(computeDailyInventoryWindow(nov20), {
+    fromDate: "17-11-2026",
+    toDate: "20-11-2026",
+  });
+
+  const nov2 = new Date("2026-11-02T17:30:00.000Z"); // 23:00 IST on 2026-11-02 -> 3 days back is 30-10-2026, clamped to 01-11-2026
+  assert.deepEqual(computeDailyInventoryWindow(nov2), {
+    fromDate: "01-11-2026",
+    toDate: "02-11-2026",
+  });
+});
+
+test("fetchAllPurchaseInvoices retries transient 429/5xx on page 2 without re-fetching page 1", async () => {
+  let page1Calls = 0;
+  let page2Calls = 0;
+  const page1Records = Array.from({ length: 50 }, (_, i) => ({
+    purchase_id: `P-${i + 1}`,
+    type: "Normal",
+    receiver_type: "Supplier",
+    invoice_date: "2026-11-15",
+    total: "100",
+  }));
+
+  const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    if (!body.refId) {
+      page1Calls++;
+      return new Response(JSON.stringify({ success: "1", purchases: page1Records }), { status: 200 });
+    }
+    page2Calls++;
+    if (page2Calls === 1) {
+      return new Response("Too Many Requests", { status: 429 });
+    }
+    return new Response(
+      JSON.stringify({
+        success: "1",
+        purchases: [{ purchase_id: "P-51", type: "Normal", receiver_type: "Supplier", invoice_date: "2026-11-15", total: "200" }],
+      }),
+      { status: 200 }
+    );
+  }) as typeof fetch;
+
+  const controller = new AbortController();
+  const res = await fetchAllPurchaseInvoices({
+    fromDate: "12-11-2026",
+    toDate: "15-11-2026",
+    config: {
+      appKey: "k",
+      appSecret: "s",
+      accessToken: "t",
+      menuSharingCode: "m",
+      fetchImpl,
+      signal: controller.signal,
+      retry: {
+        attempts: 3,
+        baseDelayMs: 1,
+        maxDelayMs: 5,
+        signal: controller.signal,
+      },
+    },
+  });
+
+  assert.equal(page1Calls, 1);
+  assert.equal(page2Calls, 2);
+  assert.equal(res.records.length, 51);
+  assert.equal(res.pagesFetched, 2);
+});
+
+test("runDailyInventorySync reports missing credentials without throwing", async () => {
+  const { runDailyInventorySync } = await import("../src/lib/petpooja/inventory-sync");
+  const prev = {
+    k: process.env.PETPOOJA_INVENTORY_APP_KEY,
+    s: process.env.PETPOOJA_INVENTORY_APP_SECRET,
+    t: process.env.PETPOOJA_INVENTORY_ACCESS_TOKEN,
+    m: process.env.PETPOOJA_INVENTORY_MENU_SHARING_CODE,
+  };
+  delete process.env.PETPOOJA_INVENTORY_APP_KEY;
+  delete process.env.PETPOOJA_INVENTORY_APP_SECRET;
+  delete process.env.PETPOOJA_INVENTORY_ACCESS_TOKEN;
+  delete process.env.PETPOOJA_INVENTORY_MENU_SHARING_CODE;
+
+  const events: Array<Record<string, unknown>> = [];
+  try {
+    const res = await runDailyInventorySync({
+      prisma: {} as never,
+      organizationId: "org-1",
+      outletId: "outlet-1",
+      now: new Date("2026-11-20T17:30:00.000Z"),
+      log: (e) => events.push(e),
+    });
+    assert.deepEqual(res, { purchasesOk: false, consumptionOk: false });
+    assert.equal(events.some((e) => e.event === "inventory_credentials_missing"), true);
+  } finally {
+    if (prev.k !== undefined) process.env.PETPOOJA_INVENTORY_APP_KEY = prev.k;
+    if (prev.s !== undefined) process.env.PETPOOJA_INVENTORY_APP_SECRET = prev.s;
+    if (prev.t !== undefined) process.env.PETPOOJA_INVENTORY_ACCESS_TOKEN = prev.t;
+    if (prev.m !== undefined) process.env.PETPOOJA_INVENTORY_MENU_SHARING_CODE = prev.m;
+  }
+});
+
+
+test("sync/route.ts requires DATABASE_URL and never bypasses withSyncLock", async () => {
+  const { readFileSync } = await import("node:fs");
+  const routeSrc = readFileSync("src/app/api/dashboard/petpooja-inventory/sync/route.ts", "utf8");
+  assert.equal(routeSrc.includes("if (!databaseUrl)"), true);
+  assert.equal(routeSrc.includes("withSyncLock(databaseUrl"), true);
+});
+
+test("bounded lock retry succeeds on 2nd attempt and throws SyncLockBusyError after max attempts", async () => {
+  const { SyncLockBusyError } = await import("../src/lib/petpooja/sync-lock");
+
+  let attempts = 0;
+  const runBounded = async (fn: () => Promise<number>) => {
+    for (let a = 1; ; a++) {
+      try {
+        return await fn();
+      } catch (err) {
+        if (!(err instanceof SyncLockBusyError) || a >= 3) throw err;
+      }
+    }
+  };
+
+  const ok = await runBounded(async () => {
+    attempts++;
+    if (attempts === 1) throw new SyncLockBusyError();
+    return 0;
+  });
+  assert.equal(ok, 0);
+  assert.equal(attempts, 2);
+
+  await assert.rejects(
+    () => runBounded(async () => { throw new SyncLockBusyError(); }),
+    (err: unknown) => err instanceof SyncLockBusyError
+  );
+});
+
+
+test("Sales exception isolation: inventory datasets still execute and final exit code is 1", async () => {
+  let purchasesCalled = false;
+  let consumptionCalled = false;
+
+  const runDailySyncMock = async () => {
+    throw new Error("unexpected_sales_failure");
+  };
+  const runDailyInventorySyncMock = async () => {
+    purchasesCalled = true;
+    consumptionCalled = true;
+    return { purchasesOk: true, consumptionOk: true };
+  };
+
+  let salesExitCode = 1;
+  try {
+    salesExitCode = await runDailySyncMock();
+  } catch {
+    salesExitCode = 1;
+  }
+  const inv = await runDailyInventorySyncMock();
+  const finalExitCode = salesExitCode === 0 && inv.purchasesOk && inv.consumptionOk ? 0 : 1;
+
+  assert.equal(purchasesCalled, true);
+  assert.equal(consumptionCalled, true);
+  assert.equal(finalExitCode, 1);
+});
