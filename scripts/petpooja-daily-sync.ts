@@ -118,6 +118,18 @@ export async function main(args = process.argv.slice(2), legacy = false): Promis
         salesExitCode = 1;
       }
       if (manual) return salesExitCode;
+      if (abort.signal.aborted || salesExitCode === 130) return 130;
+
+      let dailySalesOk = salesExitCode === 0;
+      let salesRecoveryPending = false;
+      if (salesExitCode === 2) {
+        const today = istDate(now);
+        const yesterday = shiftSyncDate(today, -1);
+        const savedState = await history.load(binding, process.env.SYNC_START_DATE ?? today);
+        dailySalesOk = !savedState.pending.includes(today) && !savedState.pending.includes(yesterday);
+        salesRecoveryPending = savedState.pending.length > 0;
+      }
+
       const inv = await runDailyInventorySync({
         prisma: database,
         organizationId: outlet.organizationId,
@@ -126,7 +138,18 @@ export async function main(args = process.argv.slice(2), legacy = false): Promis
         retry,
         signal: abort.signal,
       });
-      return salesExitCode === 0 && inv.purchasesOk && inv.consumptionOk ? 0 : 1;
+
+      console.log(
+        JSON.stringify({
+          event: "daily_sync_summary",
+          dailySalesOk,
+          salesRecoveryPending,
+          purchasesOk: inv.purchasesOk,
+          consumptionOk: inv.consumptionOk,
+        })
+      );
+
+      return dailySalesOk && inv.purchasesOk && inv.consumptionOk ? 0 : 1;
     };
     const runWithBoundedLockRetry = async () => {
       const maxAttempts = 3;

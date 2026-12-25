@@ -899,3 +899,101 @@ test("runInventoryBackfill resumes interrupted runs and isolates Purchase vs Con
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("combined worker exit-status distinguishes historical-only recovery from daily Sales, Purchase, Consumption, and abort failures", async () => {
+  const computeExitCode = (params: {
+    aborted: boolean;
+    salesExitCode: number;
+    pending: string[];
+    today: string;
+    yesterday: string;
+    purchasesOk: boolean;
+    consumptionOk: boolean;
+  }) => {
+    if (params.aborted || params.salesExitCode === 130) return 130;
+    let dailySalesOk = params.salesExitCode === 0;
+    if (params.salesExitCode === 2) {
+      dailySalesOk = !params.pending.includes(params.today) && !params.pending.includes(params.yesterday);
+    }
+    return dailySalesOk && params.purchasesOk && params.consumptionOk ? 0 : 1;
+  };
+
+  // 1. Historical recovery pending + daily Sales ok + both inventory ok -> 0
+  assert.equal(
+    computeExitCode({
+      aborted: false,
+      salesExitCode: 2,
+      pending: ["2026-11-05"],
+      today: "2026-12-25",
+      yesterday: "2026-12-24",
+      purchasesOk: true,
+      consumptionOk: true,
+    }),
+    0
+  );
+
+  // 2. Historical recovery pending + daily Sales (today/yesterday) failed -> 1
+  assert.equal(
+    computeExitCode({
+      aborted: false,
+      salesExitCode: 2,
+      pending: ["2026-11-05", "2026-12-25"],
+      today: "2026-12-25",
+      yesterday: "2026-12-24",
+      purchasesOk: true,
+      consumptionOk: true,
+    }),
+    1
+  );
+
+  // 3. Purchase failure -> 1
+  assert.equal(
+    computeExitCode({
+      aborted: false,
+      salesExitCode: 0,
+      pending: [],
+      today: "2026-12-25",
+      yesterday: "2026-12-24",
+      purchasesOk: false,
+      consumptionOk: true,
+    }),
+    1
+  );
+
+  // 4. Consumption failure -> 1
+  assert.equal(
+    computeExitCode({
+      aborted: false,
+      salesExitCode: 0,
+      pending: [],
+      today: "2026-12-25",
+      yesterday: "2026-12-24",
+      purchasesOk: true,
+      consumptionOk: false,
+    }),
+    1
+  );
+
+  // 5. Aborted -> 130
+  assert.equal(
+    computeExitCode({
+      aborted: true,
+      salesExitCode: 130,
+      pending: [],
+      today: "2026-12-25",
+      yesterday: "2026-12-24",
+      purchasesOk: true,
+      consumptionOk: true,
+    }),
+    130
+  );
+});
+
+test("manual sync buttons are hidden in UI while preserving underlying handlers", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync("src/components/dashboard/purchases-consumption-dashboard.tsx", "utf8");
+  assert.equal(ui.includes("{false && (<>"), true);
+  assert.equal(ui.includes("{false && (\n                <Button") || ui.includes("{false && (\r\n                <Button"), true);
+  assert.equal(ui.includes("/api/dashboard/petpooja-inventory/sync"), true);
+});

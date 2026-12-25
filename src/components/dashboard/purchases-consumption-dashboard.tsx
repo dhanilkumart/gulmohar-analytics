@@ -602,6 +602,7 @@ export function PurchasesConsumptionDashboard() {
                 >
                   Add Purchase
                 </Button>
+                {false && (<>
                 <Button
                   size="sm"
                   variant="outline"
@@ -665,6 +666,7 @@ export function PurchasesConsumptionDashboard() {
                 >
                   {syncTarget === "both" ? "Syncing Both..." : "Sync Both"}
                 </Button>
+                </>)}
                 <FormDialog
         open={manualDeleteConfirm !== null}
         onOpenChange={(open) => {
@@ -1042,6 +1044,7 @@ export function PurchasesConsumptionDashboard() {
                 >
                   Add Consumption
                 </Button>
+                {false && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1072,6 +1075,7 @@ export function PurchasesConsumptionDashboard() {
               >
                 {syncTarget === "consumption" ? "Syncing Consumption..." : "Sync Consumption Invoices"}
               </Button>
+                )}
                 <FormDialog
         open={manualDeleteConfirm !== null}
         onOpenChange={(open) => {
