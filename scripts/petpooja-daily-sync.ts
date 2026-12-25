@@ -9,7 +9,7 @@ import { SyncHistory, istDate, runDailySync, shiftSyncDate } from "../src/lib/pe
 import { SyncLockBusyError, withSyncLock } from "../src/lib/petpooja/sync-lock";
 import { retrySync, ScheduledPetpoojaClient } from "../src/lib/petpooja/sync-retry";
 import { PetpoojaSyncOrchestrator } from "../src/lib/petpooja/sync";
-import { runDailyInventorySync } from "../src/lib/petpooja/inventory-sync";
+import { runDailyInventorySync, runInventoryBackfill } from "../src/lib/petpooja/inventory-sync";
 import { PetpoojaResolver } from "../src/lib/petpooja/resolver";
 import { PetpoojaIngestionService, type IngestionPrismaClient, type IngestionTransactionClient } from "../src/lib/petpooja/ingestion-service";
 
@@ -42,11 +42,17 @@ export async function main(args = process.argv.slice(2), legacy = false): Promis
     const dateArgument = args.find(value => value.startsWith("--date="))?.slice(7) ?? args.find(value => /^\d{4}-\d{2}-\d{2}$/.test(value));
     const from = args.find(value => value.startsWith("--from="))?.slice(7);
     const to = args.find(value => value.startsWith("--to="))?.slice(5);
+    const invFrom = args.find(value => value.startsWith("--inventory-from="))?.slice(17);
+    const invTo = args.find(value => value.startsWith("--inventory-to="))?.slice(15);
     const dateFlags = args.filter(value => value.startsWith("--date=") || /^\d{4}-\d{2}-\d{2}$/.test(value));
-    if (args.some(value => !["--daily", "--check"].includes(value) && !/^--(date|from|to)=\d{4}-\d{2}-\d{2}$/.test(value) && !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    if (args.some(value => !["--daily", "--check"].includes(value) && !/^--(date|from|to|inventory-from|inventory-to)=\d{4}-\d{2}-\d{2}$/.test(value) && !/^\d{4}-\d{2}-\d{2}$/.test(value))
       || dateFlags.length > 1 || args.filter(value => value.startsWith("--from=")).length > 1
-      || args.filter(value => value.startsWith("--to=")).length > 1 || new Set(args).size !== args.length
-      || (!!from !== !!to) || (dateArgument && from)
+      || args.filter(value => value.startsWith("--to=")).length > 1
+      || args.filter(value => value.startsWith("--inventory-from=")).length > 1
+      || args.filter(value => value.startsWith("--inventory-to=")).length > 1
+      || new Set(args).size !== args.length
+      || (!!from !== !!to) || (!!invFrom !== !!invTo) || (dateArgument && from)
+      || (invFrom && (args.includes("--daily") || args.includes("--check") || dateArgument || from))
       || (args.includes("--daily") && (dateArgument || from || args.includes("--check")))
       || (args.includes("--check") && (dateArgument || from))) throw new Error("invalid_arguments");
     const manualDate = dateArgument ?? (legacy && !from && !args.includes("--daily") ? shiftSyncDate(istDate(now), -1) : undefined);
@@ -78,7 +84,21 @@ export async function main(args = process.argv.slice(2), legacy = false): Promis
         return 0;
       }
       const binding = `${url.hostname}/${expectedDatabase}/${outlet.id}`;
-      const history = new SyncHistory(process.env.SYNC_HISTORY_DIR ?? join(homedir(), ".gulmohar-sync", createHash("sha256").update(binding).digest("hex").slice(0, 16)), event => console.log(JSON.stringify(event)));
+      const historyDir = process.env.SYNC_HISTORY_DIR ?? join(homedir(), ".gulmohar-sync", createHash("sha256").update(binding).digest("hex").slice(0, 16));
+      if (invFrom && invTo) {
+        const res = await runInventoryBackfill({
+          organizationId: outlet.organizationId,
+          outletId: outlet.id,
+          fromIso: invFrom,
+          toIso: invTo,
+          historyDir,
+          binding,
+          retry,
+          signal: abort.signal,
+        });
+        return res.purchasesOk && res.consumptionOk ? 0 : 1;
+      }
+      const history = new SyncHistory(historyDir, event => console.log(JSON.stringify(event)));
       const resolver = new PetpoojaResolver(database);
       const resilient: IngestionPrismaClient = {
         salesOrder: database.salesOrder, salesOrderItem: database.salesOrderItem,

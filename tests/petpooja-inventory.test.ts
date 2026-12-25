@@ -802,3 +802,100 @@ test("runDailySync recovers all >= Nov-1 pending dates when lastCycleDate < 2026
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("splitInventoryDateRangeInto7DayBatches splits 2026-11-01..2026-12-23 into 8 inclusive batches and rejects pre-Nov-1", async () => {
+  const { splitInventoryDateRangeInto7DayBatches } = await import("../src/lib/petpooja/inventory-sync");
+
+  assert.throws(() => splitInventoryDateRangeInto7DayBatches("2026-10-31", "2026-11-05"), /invalid_dates/);
+  assert.throws(() => splitInventoryDateRangeInto7DayBatches("2026-11-10", "2026-11-05"), /invalid_dates/);
+  assert.throws(() => splitInventoryDateRangeInto7DayBatches("2026-11-31", "2026-12-01"), /invalid_dates/);
+  assert.throws(() => splitInventoryDateRangeInto7DayBatches("2026-11-01", "2026-02-30"), /invalid_dates/);
+
+  const batches = splitInventoryDateRangeInto7DayBatches("2026-11-01", "2026-12-23");
+  assert.equal(batches.length, 8);
+  assert.deepEqual(batches[0], {
+    key: "2026-11-01..2026-11-07",
+    fromIso: "2026-11-01",
+    toIso: "2026-11-07",
+    fromDate: "01-11-2026",
+    toDate: "07-11-2026",
+  });
+  assert.deepEqual(batches[7], {
+    key: "2026-12-20..2026-12-23",
+    fromIso: "2026-12-20",
+    toIso: "2026-12-23",
+    fromDate: "20-12-2026",
+    toDate: "23-12-2026",
+  });
+});
+
+test("runInventoryBackfill resumes interrupted runs and isolates Purchase vs Consumption failures", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { runInventoryBackfill } = await import("../src/lib/petpooja/inventory-sync");
+
+  const dir = await mkdtemp(join(tmpdir(), "gulmohar-inv-backfill-"));
+  try {
+    let failSecondPurchaseBatch = true;
+    const purchaseCalls: string[] = [];
+    const consumptionCalls: string[] = [];
+
+    const syncPurchasesImpl = async (p: { fromDate: string; toDate: string }) => {
+      const key = `${p.fromDate}..${p.toDate}`;
+      purchaseCalls.push(key);
+      if (failSecondPurchaseBatch && p.fromDate === "08-11-2026") {
+        throw new Error("transient_purchase_failure");
+      }
+      return { set: "purchases" as const, pagesFetched: 1, recordsFetched: 5, upsertedCount: 5, batches: [] };
+    };
+    const syncConsumptionImpl = async (p: { fromDate: string; toDate: string }) => {
+      consumptionCalls.push(`${p.fromDate}..${p.toDate}`);
+      return { set: "consumption" as const, pagesFetched: 1, recordsFetched: 3, upsertedCount: 3, batches: [] };
+    };
+
+    const run1 = await runInventoryBackfill({
+      organizationId: "org-1",
+      outletId: "outlet-1",
+      fromIso: "2026-11-01",
+      toIso: "2026-11-10",
+      historyDir: dir,
+      binding: "b-inv",
+      config: { appKey: "k", appSecret: "s", accessToken: "t", menuSharingCode: "m" },
+      syncPurchasesImpl,
+      syncConsumptionImpl,
+      log: () => {},
+    });
+
+    assert.equal(run1.purchasesOk, false);
+    assert.equal(run1.consumptionOk, true); // Consumption still succeeded
+    assert.equal(purchaseCalls.length, 2);
+    assert.equal(consumptionCalls.length, 2);
+
+    // Resume: batch 1 of Purchases and both batches of Consumption are skipped
+    failSecondPurchaseBatch = false;
+    purchaseCalls.length = 0;
+    consumptionCalls.length = 0;
+
+    const run2 = await runInventoryBackfill({
+      organizationId: "org-1",
+      outletId: "outlet-1",
+      fromIso: "2026-11-01",
+      toIso: "2026-11-10",
+      historyDir: dir,
+      binding: "b-inv",
+      config: { appKey: "k", appSecret: "s", accessToken: "t", menuSharingCode: "m" },
+      syncPurchasesImpl,
+      syncConsumptionImpl,
+      log: () => {},
+    });
+
+    assert.equal(run2.purchasesOk, true);
+    assert.equal(run2.consumptionOk, true);
+    assert.deepEqual(purchaseCalls, ["08-11-2026..10-11-2026"]);
+    assert.deepEqual(consumptionCalls, []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

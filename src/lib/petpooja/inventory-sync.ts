@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
-import { istDate, shiftSyncDate } from "./daily-sync";
+import { istDate, shiftSyncDate, validSyncDate } from "./daily-sync";
 import {
   clampInventoryFromDate,
   fetchAllConsumptionInvoices,
@@ -399,4 +399,161 @@ export async function runDailyInventorySync(params: {
   });
 
   return { purchasesOk, consumptionOk };
+}
+
+
+export interface InventoryBackfillBatch {
+  key: string;
+  fromIso: string;
+  toIso: string;
+  fromDate: string;
+  toDate: string;
+}
+
+export function splitInventoryDateRangeInto7DayBatches(fromIso: string, toIso: string): InventoryBackfillBatch[] {
+  if (!validSyncDate(fromIso) || !validSyncDate(toIso) || fromIso > toIso || fromIso < "2026-11-01") {
+    throw new Error("invalid_dates");
+  }
+  const batches: InventoryBackfillBatch[] = [];
+  let cursor = fromIso;
+  while (cursor <= toIso) {
+    const candidateEnd = shiftSyncDate(cursor, 6);
+    const batchEnd = candidateEnd <= toIso ? candidateEnd : toIso;
+    batches.push({
+      key: `${cursor}..${batchEnd}`,
+      fromIso: cursor,
+      toIso: batchEnd,
+      fromDate: isoToDdmmyyyy(cursor),
+      toDate: isoToDdmmyyyy(batchEnd),
+    });
+    cursor = shiftSyncDate(batchEnd, 1);
+  }
+  return batches;
+}
+
+interface InventoryBackfillState {
+  version: 1;
+  binding: string;
+  completedPurchases: string[];
+  completedConsumption: string[];
+}
+
+export async function runInventoryBackfill(params: {
+  organizationId: string;
+  outletId: string;
+  fromIso: string;
+  toIso: string;
+  historyDir: string;
+  binding: string;
+  retry?: RetryOptions;
+  signal?: AbortSignal;
+  config?: PetpoojaInventoryClientConfig;
+  syncPurchasesImpl?: typeof syncPurchaseInvoices;
+  syncConsumptionImpl?: typeof syncConsumptionInvoices;
+  log?: (event: Record<string, unknown>) => void;
+}): Promise<{ purchasesOk: boolean; consumptionOk: boolean; purchasesBatchesRun: number; consumptionBatchesRun: number }> {
+  const { mkdir, open, readFile, rename } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const log = params.log ?? ((event: Record<string, unknown>) => console.log(JSON.stringify(event)));
+  const batches = splitInventoryDateRangeInto7DayBatches(params.fromIso, params.toIso);
+  resolveSharedInventoryCredentials(params.config);
+
+  const statePath = join(params.historyDir, "inventory-backfill-state.json");
+  await mkdir(params.historyDir, { recursive: true, mode: 0o700 });
+  let state: InventoryBackfillState = {
+    version: 1,
+    binding: params.binding,
+    completedPurchases: [],
+    completedConsumption: [],
+  };
+  try {
+    const parsed = JSON.parse(await readFile(statePath, "utf8")) as InventoryBackfillState;
+    if (parsed.version === 1 && parsed.binding === params.binding) {
+      state = {
+        version: 1,
+        binding: params.binding,
+        completedPurchases: Array.isArray(parsed.completedPurchases) ? parsed.completedPurchases : [],
+        completedConsumption: Array.isArray(parsed.completedConsumption) ? parsed.completedConsumption : [],
+      };
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
+
+  const saveState = async () => {
+    const tmp = `${statePath}.tmp`;
+    const fh = await open(tmp, "w", 0o600);
+    try {
+      await fh.writeFile(JSON.stringify(state) + "\n");
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+    await rename(tmp, statePath);
+  };
+
+  const clientConfig: PetpoojaInventoryClientConfig = {
+    ...params.config,
+    retry: params.retry ?? params.config?.retry,
+    signal: params.signal ?? params.config?.signal,
+  };
+  const syncPurchases = params.syncPurchasesImpl ?? syncPurchaseInvoices;
+  const syncConsumption = params.syncConsumptionImpl ?? syncConsumptionInvoices;
+
+  let purchasesOk = true;
+  let consumptionOk = true;
+  let purchasesBatchesRun = 0;
+  let consumptionBatchesRun = 0;
+
+  for (const batch of batches) {
+    if (params.signal?.aborted) {
+      purchasesOk = false;
+      break;
+    }
+    if (state.completedPurchases.includes(batch.key)) continue;
+    log({ event: "inventory_backfill_batch_start", dataset: "purchases", batch: batch.key });
+    try {
+      const res = await syncPurchases({
+        organizationId: params.organizationId,
+        outletId: params.outletId,
+        fromDate: batch.fromDate,
+        toDate: batch.toDate,
+        config: clientConfig,
+      });
+      purchasesBatchesRun++;
+      state.completedPurchases.push(batch.key);
+      await saveState();
+      log({ event: "inventory_backfill_batch_success", dataset: "purchases", batch: batch.key, recordsFetched: res.recordsFetched, upsertedCount: res.upsertedCount });
+    } catch (err) {
+      purchasesOk = false;
+      log({ event: "inventory_backfill_batch_failed", dataset: "purchases", batch: batch.key, error: err instanceof Error ? err.name : "unknown_error" });
+    }
+  }
+
+  for (const batch of batches) {
+    if (params.signal?.aborted) {
+      consumptionOk = false;
+      break;
+    }
+    if (state.completedConsumption.includes(batch.key)) continue;
+    log({ event: "inventory_backfill_batch_start", dataset: "consumption", batch: batch.key });
+    try {
+      const res = await syncConsumption({
+        organizationId: params.organizationId,
+        outletId: params.outletId,
+        fromDate: batch.fromDate,
+        toDate: batch.toDate,
+        config: clientConfig,
+      });
+      consumptionBatchesRun++;
+      state.completedConsumption.push(batch.key);
+      await saveState();
+      log({ event: "inventory_backfill_batch_success", dataset: "consumption", batch: batch.key, recordsFetched: res.recordsFetched, upsertedCount: res.upsertedCount });
+    } catch (err) {
+      consumptionOk = false;
+      log({ event: "inventory_backfill_batch_failed", dataset: "consumption", batch: batch.key, error: err instanceof Error ? err.name : "unknown_error" });
+    }
+  }
+
+  return { purchasesOk, consumptionOk, purchasesBatchesRun, consumptionBatchesRun };
 }
