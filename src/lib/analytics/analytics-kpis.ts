@@ -193,17 +193,38 @@ export async function getAnalyticsKpiDashboardData(
       orderBy: { orderDate: "asc" },
     }),
     prisma.$queryRawUnsafe<Array<{ total: number | null; cnt: number }>>(
-      `SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
-       FROM daily_purchase_entries
-       WHERE outlet_id = $1::uuid AND transaction_date >= $2::date AND transaction_date <= $3::date`,
+      `SELECT COALESCE(SUM(total), 0)::float AS total, COALESCE(SUM(cnt), 0)::int AS cnt FROM (
+         SELECT COALESCE(SUM(total), 0)::float AS total, COUNT(*)::int AS cnt
+         FROM petpooja_purchase_invoices
+         WHERE outlet_id = $1::uuid
+           AND invoice_date >= $2::date
+           AND invoice_date <= $3::date
+           AND (status IS NULL OR LOWER(status) <> 'cancelled')
+         UNION ALL
+         SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
+         FROM daily_purchase_entries
+         WHERE outlet_id = $1::uuid
+           AND transaction_date >= $2::date
+           AND transaction_date <= $3::date
+       ) p`,
       scope.outletId,
       range.from,
       range.to
     ).then((r) => ({ _sum: { amount: r[0]?.cnt ? r[0].total : null }, _count: r[0]?.cnt ?? 0 })),
     prisma.$queryRawUnsafe<Array<{ total: number | null; cnt: number }>>(
-      `SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
-       FROM daily_consumption_entries
-       WHERE outlet_id = $1::uuid AND transaction_date >= $2::date AND transaction_date <= $3::date`,
+      `SELECT COALESCE(SUM(total), 0)::float AS total, COALESCE(SUM(cnt), 0)::int AS cnt FROM (
+         SELECT COALESCE(SUM(invoice_total), 0)::float AS total, COUNT(*)::int AS cnt
+         FROM petpooja_consumption_invoices
+         WHERE outlet_id = $1::uuid
+           AND invoice_date >= $2::date
+           AND invoice_date <= $3::date
+         UNION ALL
+         SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
+         FROM daily_consumption_entries
+         WHERE outlet_id = $1::uuid
+           AND transaction_date >= $2::date
+           AND transaction_date <= $3::date
+       ) c`,
       scope.outletId,
       range.from,
       range.to

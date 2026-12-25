@@ -122,7 +122,7 @@ export function PlDashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Actual Consumption Breakdown</CardTitle>
-            <CardDescription>Direct monthly consumption entries (purchases shown separately for reference: {fmtInr(data.reference.purchasesTotal) ?? "No purchases"}).</CardDescription>
+            <CardDescription>Inventory Consumption (imported + manual; used once in EBITDA). Supplier Purchases shown separately for reference: {fmtInr(data.reference.purchasesTotal) ?? "No purchases"}.</CardDescription>
           </CardHeader>
           <CardContent>
             <Table>

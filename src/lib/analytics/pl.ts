@@ -41,12 +41,22 @@ export async function getMonthlyPlOverview(outletId: string, monthKey: string) {
       _count: { id: true },
     }),
     prisma.$queryRawUnsafe<Array<{ categoryName: string; amount: number }>>(
-      `SELECT c.name AS "categoryName", COALESCE(SUM(d.amount), 0)::float AS amount
-       FROM daily_consumption_entries d
-       JOIN purchase_consumption_categories c ON c.id = d.category_id
-       WHERE d.outlet_id = $1::uuid AND d.transaction_date >= $2::date AND d.transaction_date < $3::date
-       GROUP BY c.name
-       ORDER BY c.name ASC`,
+      `SELECT "categoryName", COALESCE(SUM(amount), 0)::float AS amount FROM (
+         SELECT COALESCE(NULLIF(TRIM(department), ''), 'Inventory Consumption') AS "categoryName",
+                COALESCE(SUM(invoice_total), 0)::float AS amount
+         FROM petpooja_consumption_invoices
+         WHERE outlet_id = $1::uuid AND invoice_date >= $2::date AND invoice_date < $3::date
+         GROUP BY 1
+         UNION ALL
+         SELECT COALESCE(NULLIF(TRIM(d.department), ''), c.name) AS "categoryName",
+                COALESCE(SUM(d.amount), 0)::float AS amount
+         FROM daily_consumption_entries d
+         JOIN purchase_consumption_categories c ON c.id = d.category_id
+         WHERE d.outlet_id = $1::uuid AND d.transaction_date >= $2::date AND d.transaction_date < $3::date
+         GROUP BY 1
+       ) combined
+       GROUP BY "categoryName"
+       ORDER BY "categoryName" ASC`,
       outletId,
       start.toISOString().slice(0, 10),
       endExclusive.toISOString().slice(0, 10)
@@ -56,9 +66,20 @@ export async function getMonthlyPlOverview(outletId: string, monthKey: string) {
       include: { category: { select: { id: true, name: true } } },
     }),
     prisma.$queryRawUnsafe<Array<{ total: number | null; cnt: number }>>(
-      `SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
-       FROM daily_purchase_entries
-       WHERE outlet_id = $1::uuid AND transaction_date >= $2::date AND transaction_date < $3::date`,
+      `SELECT COALESCE(SUM(total), 0)::float AS total, COALESCE(SUM(cnt), 0)::int AS cnt FROM (
+         SELECT COALESCE(SUM(total), 0)::float AS total, COUNT(*)::int AS cnt
+         FROM petpooja_purchase_invoices
+         WHERE outlet_id = $1::uuid
+           AND invoice_date >= $2::date
+           AND invoice_date < $3::date
+           AND (status IS NULL OR LOWER(status) <> 'cancelled')
+         UNION ALL
+         SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
+         FROM daily_purchase_entries
+         WHERE outlet_id = $1::uuid
+           AND transaction_date >= $2::date
+           AND transaction_date < $3::date
+       ) p`,
       outletId,
       start.toISOString().slice(0, 10),
       endExclusive.toISOString().slice(0, 10)
@@ -222,14 +243,27 @@ export async function getMonthlyPlReport(
         },
         _sum: { totalAmount: true, taxTotal: true },
       }),
-      prisma.dailyConsumptionEntry.aggregate({
-        where: {
-          outletId,
-          transactionDate: { gte: startDate, lte: endDate },
-        },
-        _sum: { amount: true },
-        _count: { _all: true },
-      }),
+      prisma.$queryRawUnsafe<Array<{ total: number | null; cnt: number }>>(
+        `SELECT COALESCE(SUM(total), 0)::float AS total, COALESCE(SUM(cnt), 0)::int AS cnt FROM (
+           SELECT COALESCE(SUM(invoice_total), 0)::float AS total, COUNT(*)::int AS cnt
+           FROM petpooja_consumption_invoices
+           WHERE outlet_id = $1::uuid
+             AND invoice_date >= $2::date
+             AND invoice_date <= $3::date
+           UNION ALL
+           SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
+           FROM daily_consumption_entries
+           WHERE outlet_id = $1::uuid
+             AND transaction_date >= $2::date
+             AND transaction_date <= $3::date
+         ) c`,
+        outletId,
+        range.from,
+        range.to
+      ).then((r) => ({
+        _sum: { amount: r[0]?.cnt ? r[0].total : null },
+        _count: { _all: r[0]?.cnt ?? 0 },
+      })),
       prisma.operatingExpenseEntry.findMany({
         where: {
           outletId,

@@ -134,15 +134,30 @@ export async function getDailySalesPurchaseConsumption(
     ),
     prisma.$queryRawUnsafe<Array<{ date: string; amount: number }>>(
       `
-      SELECT
-        e.transaction_date::text AS date,
-        COALESCE(SUM(e.amount), 0)::float AS amount
-      FROM daily_purchase_entries e
-      JOIN outlets o ON o.id = e.outlet_id
-      WHERE e.transaction_date >= $1::date
-        AND e.transaction_date <= $2::date
-        ${entryOutletFilter}
-      GROUP BY e.transaction_date
+      SELECT date, COALESCE(SUM(amount), 0)::float AS amount
+      FROM (
+        SELECT
+          e.invoice_date::text AS date,
+          COALESCE(SUM(e.total), 0)::float AS amount
+        FROM petpooja_purchase_invoices e
+        JOIN outlets o ON o.id = e.outlet_id
+        WHERE e.invoice_date >= $1::date
+          AND e.invoice_date <= $2::date
+          AND (e.status IS NULL OR LOWER(e.status) <> 'cancelled')
+          ${entryOutletFilter}
+        GROUP BY e.invoice_date
+        UNION ALL
+        SELECT
+          e.transaction_date::text AS date,
+          COALESCE(SUM(e.amount), 0)::float AS amount
+        FROM daily_purchase_entries e
+        JOIN outlets o ON o.id = e.outlet_id
+        WHERE e.transaction_date >= $1::date
+          AND e.transaction_date <= $2::date
+          ${entryOutletFilter}
+        GROUP BY e.transaction_date
+      ) p
+      GROUP BY date
       `,
       range.from,
       range.to,
@@ -150,15 +165,29 @@ export async function getDailySalesPurchaseConsumption(
     ),
     prisma.$queryRawUnsafe<Array<{ date: string; amount: number }>>(
       `
-      SELECT
-        e.transaction_date::text AS date,
-        COALESCE(SUM(e.amount), 0)::float AS amount
-      FROM daily_consumption_entries e
-      JOIN outlets o ON o.id = e.outlet_id
-      WHERE e.transaction_date >= $1::date
-        AND e.transaction_date <= $2::date
-        ${entryOutletFilter}
-      GROUP BY e.transaction_date
+      SELECT date, COALESCE(SUM(amount), 0)::float AS amount
+      FROM (
+        SELECT
+          e.invoice_date::text AS date,
+          COALESCE(SUM(e.invoice_total), 0)::float AS amount
+        FROM petpooja_consumption_invoices e
+        JOIN outlets o ON o.id = e.outlet_id
+        WHERE e.invoice_date >= $1::date
+          AND e.invoice_date <= $2::date
+          ${entryOutletFilter}
+        GROUP BY e.invoice_date
+        UNION ALL
+        SELECT
+          e.transaction_date::text AS date,
+          COALESCE(SUM(e.amount), 0)::float AS amount
+        FROM daily_consumption_entries e
+        JOIN outlets o ON o.id = e.outlet_id
+        WHERE e.transaction_date >= $1::date
+          AND e.transaction_date <= $2::date
+          ${entryOutletFilter}
+        GROUP BY e.transaction_date
+      ) c
+      GROUP BY date
       `,
       range.from,
       range.to,

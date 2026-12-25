@@ -668,3 +668,27 @@ After every Codex task:
   - `node --import tsx --test tests/item-performance.test.ts tests/day-special.test.ts`: 5/5 passed (exit code `0`).
   - `npx tsc --noEmit`: passed (exit code `0`).
   - `npm run build`: passed (exit code `0`).
+
+### Petpooja API 9 (Purchase) & API 11 (Consumption) Integration (2026-12-24)
+
+- **Prisma Schema (`prisma/schema.prisma`):**
+  - Added `PetpoojaPurchaseInvoice` (`@@unique([outletId, purchaseId])`), future-ready `PetpoojaPurchaseItem`, `PetpoojaConsumptionInvoice` (`@@unique([outletId, saleId])`), and future-ready `PetpoojaConsumptionItem`.
+  - Validated with `npx prisma validate` (passed).
+- **Shared Credentials (`.env.example`):**
+  - Reuses `PETPOOJA_APP_KEY`, `PETPOOJA_APP_SECRET`, `PETPOOJA_ACCESS_TOKEN`, and adds `PETPOOJA_MENU_SHARING_CODE` (`57175` for Gulmohar Restaurant).
+- **API 9 & API 11 Client & Sync (`src/lib/petpooja/inventory-client.ts`, `src/lib/petpooja/inventory-sync.ts`):**
+  - `fetchAllPurchaseInvoices` (`https://api.petpooja.com/V1/thirdparty/get_purchase/`, 50/page `refId` = last `purchase_id`).
+  - `fetchAllConsumptionInvoices` (`https://api.petpooja.com/V1/thirdparty/get_sales/`, `slType: "sale"`, 50/page `refId` = last `sale_id`).
+  - `syncPurchaseInvoices`, `syncConsumptionInvoices` (idempotent upserts, separate from POS `sales_orders`), and `getConsumptionDepartmentSummary` (`prisma.petpoojaConsumptionInvoice.groupBy` by `department`).
+- **Tests (`tests/petpooja-inventory.test.ts`):**
+  - 4/4 passed (`node --import tsx --test tests/petpooja-inventory.test.ts`).
+
+### Petpooja Consumption Invoice Naming Standardization (2026-12-25)
+
+- **Distinction:** Petpooja API 11 uses the endpoint name `get_sales`, the response collection `sales[]`, and the identifier `sale_id`. In Gulmohar, these records are treated as **Consumption Invoices** (`PetpoojaConsumptionInvoice` / `petpooja_consumption_invoices`) because they represent inventory/department consumption, not customer POS sales.
+- **Changes:**
+  - `prisma/schema.prisma`: Renamed `PetpoojaConsumptionInvoice.saleId` (`@map("sale_id")`) to `consumptionInvoiceId` (`@map("consumption_invoice_id")`) and `@@unique([outletId, consumptionInvoiceId])`.
+  - `src/lib/petpooja/inventory-client.ts`: Renamed `mapConsumptionInvoiceRecord()` to `mapPetpoojaConsumptionInvoice()` and `MappedConsumptionInvoice.saleId` to `consumptionInvoiceId`. At the API boundary only, `response.sales`, `record.sale_id`, `slType: "sale"`, and `refId` (last `sale_id`) are preserved.
+  - `src/lib/petpooja/inventory-sync.ts`: Updated `syncConsumptionInvoices()` upsert key to `outletId_consumptionInvoiceId`.
+  - `tests/petpooja-inventory.test.ts`: Updated assertions to `mapPetpoojaConsumptionInvoice` / `consumptionInvoiceId`.
+- **Verification:** `npx prisma validate`, `npx prisma generate`, `tests/petpooja-inventory.test.ts` (10/10 passed), `npx tsc --noEmit`, and `npm run build` all passed (exit code `0`).

@@ -24,12 +24,27 @@ export function monthKeyToRange(monthKey: string): { start: Date; endExclusive: 
   return { start, endExclusive };
 }
 
+export function dateRangeToBounds(fromDate: string, toDate: string) {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(fromDate) || !iso.test(toDate) || fromDate > toDate) {
+    throw new Error("VALIDATION: Invalid date range. Expected YYYY-MM-DD with from <= to.");
+  }
+  const [fy, fm, fd] = fromDate.split("-").map(Number);
+  const [ty, tm, td] = toDate.split("-").map(Number);
+  const start = new Date(Date.UTC(fy, fm - 1, fd));
+  const endExclusive = new Date(Date.UTC(ty, tm - 1, td + 1));
+  return { start, endExclusive };
+}
+
 export async function getPurchasesConsumptionOverview(
   organizationId: string,
   outletId: string,
-  monthKey: string
+  monthKey: string,
+  rangeOverride?: { from: string; to: string }
 ) {
-  const { start, endExclusive } = monthKeyToRange(monthKey);
+  const { start, endExclusive } = rangeOverride
+    ? dateRangeToBounds(rangeOverride.from, rangeOverride.to)
+    : monthKeyToRange(monthKey);
 
   const [categories, monthPurchases, monthConsumptions, salesAgg, allPurchases, allConsumptions] =
     await Promise.all([
@@ -40,16 +55,23 @@ export async function getPurchasesConsumptionOverview(
       prisma.$queryRawUnsafe<
         Array<{ id: string; categoryId: string; month: Date; updatedAt: Date; amount: number; notes: string | null; categoryName: string; isActive: boolean; recordedByName: string | null; updatedByName: string | null }>
       >(
-        `SELECT d.id::text, d.category_id::text AS "categoryId", d.transaction_date AS month, d.updated_at AS "updatedAt", d.amount::float AS amount, d.notes,
-                c.name AS "categoryName", c.is_active AS "isActive",
-                COALESCE(u1.display_name, u1.username) AS "recordedByName",
-                COALESCE(u2.display_name, u2.username) AS "updatedByName"
+        `SELECT p.id::text, 'uncategorized-purchases'::text AS "categoryId", p.invoice_date AS month, p.updated_at AS "updatedAt", COALESCE(p.total, 0)::float AS amount, p.invoice_number AS notes,
+                'Uncategorized (Purchases)'::text AS "categoryName", true AS "isActive",
+                NULL::text AS "recordedByName", NULL::text AS "updatedByName"
+         FROM petpooja_purchase_invoices p
+         WHERE p.outlet_id = $1::uuid
+           AND p.invoice_date >= $2::date
+           AND p.invoice_date < $3::date
+           AND (p.status IS NULL OR LOWER(p.status) <> 'cancelled')
+         UNION ALL
+         SELECT d.id::text, 'uncategorized-purchases'::text AS "categoryId", d.transaction_date AS month, d.updated_at AS "updatedAt", COALESCE(d.amount, 0)::float AS amount, d.notes,
+                'Uncategorized (Purchases)'::text AS "categoryName", true AS "isActive",
+                NULL::text AS "recordedByName", NULL::text AS "updatedByName"
          FROM daily_purchase_entries d
-         JOIN purchase_consumption_categories c ON c.id = d.category_id
-         LEFT JOIN user_accounts u1 ON u1.id = d.recorded_by_id
-         LEFT JOIN user_accounts u2 ON u2.id = d.updated_by_id
-         WHERE d.outlet_id = $1::uuid AND d.transaction_date >= $2::date AND d.transaction_date < $3::date
-         ORDER BY d.transaction_date DESC, d.created_at DESC`,
+         WHERE d.outlet_id = $1::uuid
+           AND d.transaction_date >= $2::date
+           AND d.transaction_date < $3::date
+         ORDER BY month DESC`,
         outletId,
         start.toISOString().slice(0, 10),
         endExclusive.toISOString().slice(0, 10)
@@ -69,16 +91,18 @@ export async function getPurchasesConsumptionOverview(
       prisma.$queryRawUnsafe<
         Array<{ id: string; categoryId: string; month: Date; updatedAt: Date; amount: number; notes: string | null; categoryName: string; isActive: boolean; recordedByName: string | null; updatedByName: string | null }>
       >(
-        `SELECT d.id::text, d.category_id::text AS "categoryId", d.transaction_date AS month, d.updated_at AS "updatedAt", d.amount::float AS amount, d.notes,
-                c.name AS "categoryName", c.is_active AS "isActive",
-                COALESCE(u1.display_name, u1.username) AS "recordedByName",
-                COALESCE(u2.display_name, u2.username) AS "updatedByName"
+        `SELECT p.id::text, 'uncategorized-consumption'::text AS "categoryId", p.invoice_date AS month, p.updated_at AS "updatedAt", COALESCE(p.invoice_total, 0)::float AS amount, p.mrn_no AS notes,
+                'Uncategorized (Consumption)'::text AS "categoryName", true AS "isActive",
+                NULL::text AS "recordedByName", NULL::text AS "updatedByName"
+         FROM petpooja_consumption_invoices p
+         WHERE p.outlet_id = $1::uuid AND p.invoice_date >= $2::date AND p.invoice_date < $3::date
+         UNION ALL
+         SELECT d.id::text, 'uncategorized-consumption'::text AS "categoryId", d.transaction_date AS month, d.updated_at AS "updatedAt", COALESCE(d.amount, 0)::float AS amount, d.notes,
+                'Uncategorized (Consumption)'::text AS "categoryName", true AS "isActive",
+                NULL::text AS "recordedByName", NULL::text AS "updatedByName"
          FROM daily_consumption_entries d
-         JOIN purchase_consumption_categories c ON c.id = d.category_id
-         LEFT JOIN user_accounts u1 ON u1.id = d.recorded_by_id
-         LEFT JOIN user_accounts u2 ON u2.id = d.updated_by_id
          WHERE d.outlet_id = $1::uuid AND d.transaction_date >= $2::date AND d.transaction_date < $3::date
-         ORDER BY d.transaction_date DESC, d.created_at DESC`,
+         ORDER BY month DESC`,
         outletId,
         start.toISOString().slice(0, 10),
         endExclusive.toISOString().slice(0, 10)
@@ -105,14 +129,18 @@ export async function getPurchasesConsumptionOverview(
         _count: { id: true },
       }),
       prisma.$queryRawUnsafe<Array<{ month: Date; amount: number }>>(
-        `SELECT DATE_TRUNC('month', transaction_date)::date AS month, COALESCE(SUM(amount), 0)::float AS amount
-         FROM daily_purchase_entries WHERE outlet_id = $1::uuid
+        `SELECT DATE_TRUNC('month', invoice_date)::date AS month, COALESCE(SUM(total), 0)::float AS amount
+         FROM petpooja_purchase_invoices
+         WHERE outlet_id = $1::uuid
+           AND invoice_date IS NOT NULL
+           AND (status IS NULL OR LOWER(status) <> 'cancelled')
          GROUP BY 1 ORDER BY 1 ASC`,
         outletId
       ),
       prisma.$queryRawUnsafe<Array<{ month: Date; amount: number }>>(
-        `SELECT DATE_TRUNC('month', transaction_date)::date AS month, COALESCE(SUM(amount), 0)::float AS amount
-         FROM daily_consumption_entries WHERE outlet_id = $1::uuid
+        `SELECT DATE_TRUNC('month', invoice_date)::date AS month, COALESCE(SUM(invoice_total), 0)::float AS amount
+         FROM petpooja_consumption_invoices
+         WHERE outlet_id = $1::uuid AND invoice_date IS NOT NULL
          GROUP BY 1 ORDER BY 1 ASC`,
         outletId
       ),
