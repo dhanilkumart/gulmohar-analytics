@@ -701,3 +701,58 @@ test("getMonthlyPlReport combines imported and manual consumption with date-rang
     await prisma.organization.deleteMany({ where: { id: org.id } });
   }
 });
+
+
+test("getPurchasesConsumptionOverview tags consumption source for all/imported/manual filtering without altering totals", async () => {
+  const { getPurchasesConsumptionOverview } = await import("../src/lib/analytics/purchases-expenses");
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const org = await prisma.organization.create({
+    data: { name: `Src Filter Org ${suffix}`, code: `SFO-${suffix}` },
+  });
+  const outlet = await prisma.outlet.create({
+    data: { organizationId: org.id, name: `Src Filter Outlet ${suffix}`, code: `SFOL-${suffix}`, city: "Kozhikode" },
+  });
+  const cat = await prisma.purchaseConsumptionCategory.create({
+    data: { organizationId: org.id, name: `Src Cat ${suffix}` },
+  });
+
+  try {
+    await prisma.petpoojaConsumptionInvoice.create({
+      data: {
+        organizationId: org.id,
+        outletId: outlet.id,
+        consumptionInvoiceId: `SF-IMP-${suffix}`,
+        invoiceDate: new Date("2026-11-10T00:00:00.000Z"),
+        invoiceTotal: 1200,
+        department: "Kitchen",
+      },
+    });
+
+    // 1. Zero manual entries -> manual filter returns [] while totalConsumption remains 1200
+    const overviewNoManual = await getPurchasesConsumptionOverview(org.id, outlet.id, "2026-11");
+    assert.equal(overviewNoManual.summary.totalConsumption, 1200);
+    assert.equal(overviewNoManual.consumptions.filter((c) => c.source === "manual").length, 0);
+    assert.equal(overviewNoManual.consumptions.filter((c) => c.source === "imported").length, 1);
+
+    // 2. With manual entry -> all=2, imported=1, manual=1, total=1550
+    await prisma.dailyConsumptionEntry.create({
+      data: {
+        outletId: outlet.id,
+        categoryId: cat.id,
+        transactionDate: new Date("2026-11-12T00:00:00.000Z"),
+        amount: 350,
+      },
+    });
+    const overviewWithManual = await getPurchasesConsumptionOverview(org.id, outlet.id, "2026-11");
+    assert.equal(overviewWithManual.summary.totalConsumption, 1550);
+    assert.equal(overviewWithManual.consumptions.length, 2);
+    assert.equal(overviewWithManual.consumptions.filter((c) => c.source === "imported").length, 1);
+    assert.equal(overviewWithManual.consumptions.filter((c) => c.source === "manual").length, 1);
+  } finally {
+    await prisma.petpoojaConsumptionInvoice.deleteMany({ where: { organizationId: org.id } });
+    await prisma.dailyConsumptionEntry.deleteMany({ where: { outletId: outlet.id } });
+    await prisma.purchaseConsumptionCategory.deleteMany({ where: { organizationId: org.id } });
+    await prisma.outlet.deleteMany({ where: { organizationId: org.id } });
+    await prisma.organization.deleteMany({ where: { id: org.id } });
+  }
+});

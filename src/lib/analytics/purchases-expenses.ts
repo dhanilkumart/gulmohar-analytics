@@ -89,17 +89,19 @@ export async function getPurchasesConsumptionOverview(
         }))
       ),
       prisma.$queryRawUnsafe<
-        Array<{ id: string; categoryId: string; month: Date; updatedAt: Date; amount: number; notes: string | null; categoryName: string; isActive: boolean; recordedByName: string | null; updatedByName: string | null }>
+        Array<{ id: string; categoryId: string; month: Date; updatedAt: Date; amount: number; notes: string | null; categoryName: string; isActive: boolean; recordedByName: string | null; updatedByName: string | null; source: "imported" | "manual" }>
       >(
         `SELECT p.id::text, 'uncategorized-consumption'::text AS "categoryId", p.invoice_date AS month, p.updated_at AS "updatedAt", COALESCE(p.invoice_total, 0)::float AS amount, p.mrn_no AS notes,
                 'Uncategorized (Consumption)'::text AS "categoryName", true AS "isActive",
-                NULL::text AS "recordedByName", NULL::text AS "updatedByName"
+                NULL::text AS "recordedByName", NULL::text AS "updatedByName",
+                'imported'::text AS source
          FROM petpooja_consumption_invoices p
          WHERE p.outlet_id = $1::uuid AND p.invoice_date >= $2::date AND p.invoice_date < $3::date
          UNION ALL
          SELECT d.id::text, 'uncategorized-consumption'::text AS "categoryId", d.transaction_date AS month, d.updated_at AS "updatedAt", COALESCE(d.amount, 0)::float AS amount, d.notes,
                 'Uncategorized (Consumption)'::text AS "categoryName", true AS "isActive",
-                NULL::text AS "recordedByName", NULL::text AS "updatedByName"
+                NULL::text AS "recordedByName", NULL::text AS "updatedByName",
+                'manual'::text AS source
          FROM daily_consumption_entries d
          WHERE d.outlet_id = $1::uuid AND d.transaction_date >= $2::date AND d.transaction_date < $3::date
          ORDER BY month DESC`,
@@ -117,6 +119,7 @@ export async function getPurchasesConsumptionOverview(
           category: { id: r.categoryId, name: r.categoryName, isActive: r.isActive },
           recordedBy: r.recordedByName ? { displayName: r.recordedByName, username: r.recordedByName } : null,
           updatedBy: r.updatedByName ? { displayName: r.updatedByName, username: r.updatedByName } : null,
+          source: r.source,
         }))
       ),
       prisma.salesOrder.aggregate({
@@ -203,6 +206,7 @@ export async function getPurchasesConsumptionOverview(
       notes: c.notes,
       updatedBy: c.updatedBy?.displayName ?? c.recordedBy?.displayName ?? c.recordedBy?.username ?? "System",
       updatedAt: c.updatedAt.toISOString(),
+      source: c.source,
     })),
     trends: [...trendMap.values()].sort((a, b) => a.month.localeCompare(b.month)),
   };
