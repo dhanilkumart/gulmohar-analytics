@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/scope";
 import { CalendarX2, IndianRupee, Percent, UserCheck, UserMinus, Users } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { MetricCard } from "@/components/dashboard/ui-kit";
@@ -21,6 +23,10 @@ export default async function ManpowerPage({
 }: {
   searchParams: Promise<RawSearchParams>;
 }) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "superuser") {
+    redirect("/dashboard");
+  }
   const resolvedRange = parseGlobalRangeParams(await searchParams);
   const { range, comparison, previousRange } = resolvedRange;
 

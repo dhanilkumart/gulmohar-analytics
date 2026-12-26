@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/scope";
 import { getDashboardSalesScope } from "@/lib/auth/dashboard-sales-scope";
 import type { SalesScope } from "@/lib/data/sales";
 import {
@@ -119,6 +121,10 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<RawSearchParams>;
 }) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "superuser") {
+    redirect("/dashboard");
+  }
   const params = await searchParams;
   const resolvedRange = parseGlobalRangeParams(params);
   const scope = await getDashboardSalesScope();

@@ -17,7 +17,7 @@ import {
 interface UserInfo {
   username: string;
   displayName: string;
-  role: "admin" | "manager" | "operator";
+  role: "superuser" | "admin" | "manager" | "operator";
   assignedOutlets: {
     id: string;
     code: string;

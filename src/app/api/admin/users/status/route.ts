@@ -10,7 +10,7 @@ async function requireUserManagementAccess() {
   if (!user) {
     return { errorResponse: NextResponse.json({ error: "Unauthorized: Active session required" }, { status: 401 }) };
   }
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
     return {
       errorResponse: NextResponse.json(
         { error: "Forbidden: Admin or Manager privileges required for user management" },
@@ -60,6 +60,28 @@ export async function PATCH(request: Request) {
         { error: "Forbidden: Managers can only manage status for Operator accounts" },
         { status: 403 }
       );
+    }
+    if (user!.role !== "superuser" && (targetUser.role === "SUPERUSER" || targetUser.role === "ADMIN")) {
+      return NextResponse.json(
+        { error: "Forbidden: Only Superuser can change Admin or Superuser status" },
+        { status: 403 }
+      );
+    }
+
+    if (targetUser.role === "SUPERUSER" && !isActive) {
+      const activeSuperuserCount = await prisma.userAccount.count({
+        where: {
+          organizationId: user!.organizationId,
+          role: "SUPERUSER",
+          isActive: true,
+        },
+      });
+      if (activeSuperuserCount <= 1) {
+        return NextResponse.json(
+          { error: "Cannot deactivate the last active Superuser account" },
+          { status: 400 }
+        );
+      }
     }
 
     // 4. Prevent deactivating the last active Admin account

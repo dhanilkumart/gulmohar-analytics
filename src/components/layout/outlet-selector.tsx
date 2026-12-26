@@ -21,7 +21,7 @@ interface OutletOption {
 }
 
 interface OutletsData {
-  role: "admin" | "manager" | "operator";
+  role: "superuser" | "admin" | "manager" | "operator";
   activeOutletId: string;
   isConsolidated: boolean;
   allowedOutlets: OutletOption[];
@@ -114,7 +114,7 @@ export function OutletSelector() {
         <DropdownMenuSeparator />
 
         {/* Admin only option for consolidated all outlets */}
-        {data.role === "admin" && (
+        {(data.role === "superuser" || data.role === "admin") && (
           <DropdownMenuItem
             className="flex items-center justify-between text-xs cursor-pointer"
             onClick={() => handleSelect("all")}

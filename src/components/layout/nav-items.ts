@@ -41,7 +41,6 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Main",
     items: [
       { label: "Dashboard", href: "/dashboard", icon: BarChart3 },
-      { label: "Executive Dashboard", href: "/dashboard", icon: LayoutDashboard, hidden: true },
       { label: "Sales Analytics", href: "/dashboard/sales", icon: TrendingUp },
       { label: "Orders", href: "/orders", icon: ReceiptText },
       { label: "Profitability", href: "/dashboard/profitability", icon: HandCoins },

@@ -76,6 +76,7 @@ model Outlet {
 // =============================================================================
 
 enum AppRole {
+  SUPERUSER         @map("superuser")
   ADMIN             @map("admin")
   MANAGER           @map("manager")
   OPERATOR          @map("operator")
