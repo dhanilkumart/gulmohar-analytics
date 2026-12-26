@@ -1,4 +1,4 @@
-export type AppRole = "admin" | "manager" | "operator" | "operation_manager" | "staff";
+export type AppRole = "superuser" | "admin" | "manager" | "operator" | "operation_manager" | "staff";
 
 export type AppModule =
   | "executive_dashboard"
@@ -17,6 +17,7 @@ export type AppModule =
   | "operator_portal";
 
 const ROLE_PERMISSIONS: Record<AppRole, Set<AppModule>> = {
+  superuser: new Set<AppModule>(),
   admin: new Set<AppModule>([
     "executive_dashboard",
     "sales_analytics",
@@ -73,7 +74,7 @@ const OPERATION_ALLOWED_PREFIXES = [
 
 export function canAccessDashboardRoute(role: string, pathname: string): boolean {
   const normalized = role.toLowerCase();
-  if (normalized === "admin") return true;
+  if (normalized === "superuser" || normalized === "admin") return true;
   if (normalized === "manager") {
     return !pathname.startsWith("/dashboard/outlets");
   }
@@ -94,7 +95,7 @@ export function canAccessDashboardRoute(role: string, pathname: string): boolean
 
 export function canManageMasterData(role: string): boolean {
   const normalized = role.toLowerCase();
-  return normalized === "admin" || normalized === "operation_manager";
+  return normalized === "superuser" || normalized === "admin" || normalized === "operation_manager";
 }
 
 export function isOwnRecordRequired(role: string): boolean {

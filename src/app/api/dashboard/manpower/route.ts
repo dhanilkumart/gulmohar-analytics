@@ -10,10 +10,10 @@ async function requireAuthorizedUser() {
   if (!user) {
     return { errorResponse: NextResponse.json({ error: "Please sign in to continue." }, { status: 401 }) };
   }
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (user.role !== "superuser") {
     return {
       errorResponse: NextResponse.json(
-        { error: "Only administrators or managers can manage staff and attendance." },
+        { error: "Only superusers can manage staff and attendance." },
         { status: 403 }
       ),
     };

@@ -12,7 +12,7 @@ async function requireUserManagementAccess() {
   if (!user) {
     return { errorResponse: NextResponse.json({ error: "Unauthorized: Active session required" }, { status: 401 }) };
   }
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
     return {
       errorResponse: NextResponse.json(
         { error: "Forbidden: Admin or Manager privileges required for user management" },
@@ -56,6 +56,10 @@ export async function GET(request: Request) {
         { displayName: { contains: search, mode: "insensitive" } },
         { username: { contains: search, mode: "insensitive" } },
       ];
+    }
+
+    if (user!.role !== "superuser") {
+      where.role = { not: "SUPERUSER" };
     }
 
     const [users, outlets] = await Promise.all([
@@ -223,6 +227,13 @@ export async function POST(request: Request) {
     const passwordHash = await hashPassword(password);
 
     // 6. Create in transaction
+    if (user!.role !== "superuser" && (targetRole === "SUPERUSER" || targetRole === "ADMIN")) {
+      return NextResponse.json(
+        { error: "Forbidden: Only Superuser can create Admin or Superuser accounts" },
+        { status: 403 }
+      );
+    }
+
     const newUser = await prisma.$transaction(async (tx) => {
       const created = await tx.userAccount.create({
         data: {
@@ -311,6 +322,15 @@ export async function PUT(request: Request) {
     }
 
     const nextRole = role ? String(role).toUpperCase() : targetUser.role;
+    if (
+      user!.role !== "superuser" &&
+      (targetUser.role === "SUPERUSER" || targetUser.role === "ADMIN" || nextRole === "SUPERUSER" || nextRole === "ADMIN")
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: Only Superuser can manage Admin or Superuser accounts" },
+        { status: 403 }
+      );
+    }
     if (!(nextRole in AppRole)) {
       return NextResponse.json({ error: "Invalid role specified" }, { status: 400 });
     }

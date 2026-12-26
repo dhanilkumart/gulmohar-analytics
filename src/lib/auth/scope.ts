@@ -15,7 +15,7 @@ export interface AuthenticatedUser {
   organizationId: string;
   username: string;
   displayName: string;
-  role: "admin" | "manager" | "operator";
+  role: "superuser" | "admin" | "manager" | "operator";
   isActive: boolean;
   assignedOutlets: {
     id: string;
@@ -118,7 +118,7 @@ export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
     organizationId: user.organizationId,
     username: user.username,
     displayName: user.displayName,
-    role: user.role.toLowerCase() as "admin" | "manager" | "operator",
+    role: user.role.toLowerCase() as "superuser" | "admin" | "manager" | "operator",
     isActive: user.isActive,
     assignedOutlets,
   };
@@ -144,7 +144,7 @@ export async function resolveAuthorizedOutletScope(
 ): Promise<AuthorizedOutletScope> {
   // Case 1: Admin & Manager (CEO)
   // Both have organization-level visibility across all outlets
-  if (user.role === "admin" || user.role === "manager") {
+  if (user.role === "superuser" || user.role === "admin" || user.role === "manager") {
     const allOutlets = await prisma.outlet.findMany({
       where: { organizationId: user.organizationId, isActive: true },
       select: { id: true, code: true, name: true, city: true },

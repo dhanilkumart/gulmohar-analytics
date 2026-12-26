@@ -1,7 +1,7 @@
 export interface SessionPayload {
   sessionId: string; // Unique server-side session id (UUID)
   userId: string;
-  role: "admin" | "manager" | "operator";
+  role: "superuser" | "admin" | "manager" | "operator";
   username: string;
   displayName: string;
   expiresAt: number; // Unix timestamp in seconds

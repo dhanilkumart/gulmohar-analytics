@@ -11,7 +11,7 @@ async function requireUserManagementAccess() {
   if (!user) {
     return { errorResponse: NextResponse.json({ error: "Unauthorized: Active session required" }, { status: 401 }) };
   }
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
     return {
       errorResponse: NextResponse.json(
         { error: "Forbidden: Admin or Manager privileges required for user management" },
@@ -55,6 +55,12 @@ export async function POST(request: Request) {
     if (user!.role === "manager" && targetUser.role !== "OPERATOR") {
       return NextResponse.json(
         { error: "Forbidden: Managers can only reset passwords for Operator accounts" },
+        { status: 403 }
+      );
+    }
+    if (user!.role !== "superuser" && (targetUser.role === "SUPERUSER" || targetUser.role === "ADMIN")) {
+      return NextResponse.json(
+        { error: "Forbidden: Only Superuser can reset Admin or Superuser passwords" },
         { status: 403 }
       );
     }

@@ -3,10 +3,13 @@ import { getCurrentUser } from "@/lib/auth/scope";
 import { prisma } from "@/lib/db/client";
 import { recordActivity } from "@/lib/audit/activity-log";
 
-async function requireAuth(roles?: Array<"admin" | "manager" | "operator">) {
+async function requireAuth(roles?: Array<"superuser" | "admin" | "manager" | "operator">) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (roles && !roles.includes(user.role)) {
+  const effectiveRoles = roles?.includes("admin") && !roles.includes("superuser")
+    ? (["superuser", ...roles] as Array<"superuser" | "admin" | "manager" | "operator">)
+    : roles;
+  if (effectiveRoles && !effectiveRoles.includes(user.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   return user;

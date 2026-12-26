@@ -34,6 +34,9 @@ export function SidebarNav({
 
   // Filter groups according to role
   const visibleGroups = NAV_GROUPS.map((group) => {
+    if (role === "superuser") {
+      return { ...group, items: group.items };
+    }
     if (role === "admin" || role === "manager") {
       const items = group.items.filter((item) => !item.hidden);
       return items.length > 0 ? { ...group, items } : null;
