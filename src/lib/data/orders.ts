@@ -9,7 +9,7 @@ import type { OrderDetail, OrderSummary, OrdersPageData } from "@/types/order";
 
 export async function requireOrdersContext() {
   const user = await requireUser();
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
     throw new Error("FORBIDDEN: Orders require management access");
   }
   return resolveRestaurantContext(user);

@@ -28,7 +28,7 @@ export async function GET(request: Request) {
       activeOutletId: scope.targetOutletId || (scope.isConsolidated ? "all" : scope.allowedOutlets[0]?.id),
       activeOutlet: scope.targetOutlet || (scope.allowedOutlets.length === 1 ? scope.allowedOutlets[0] : null),
       isConsolidated: scope.isConsolidated,
-      canSwitch: user.role === "admin" || scope.allowedOutlets.length > 1,
+      canSwitch: user.role === "superuser" || user.role === "admin" || scope.allowedOutlets.length > 1,
       totalOutlets: scope.allowedOutlets.length,
       outlets: user.role === "manager" ? [] : scope.allowedOutlets,
       allowedOutlets: user.role === "manager" ? [] : scope.allowedOutlets,

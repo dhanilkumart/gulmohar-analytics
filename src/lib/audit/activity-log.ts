@@ -97,7 +97,7 @@ export function resolveActivityVisibility(
   authorizedOutletId: string | null
 ): ActivityVisibilityResult {
   const role = user.role.toLowerCase();
-  if (role === "admin") {
+  if (role === "superuser" || role === "admin") {
     return {
       allowed: true,
       organizationId: user.organizationId,

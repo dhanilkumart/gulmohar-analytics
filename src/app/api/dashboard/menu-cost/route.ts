@@ -11,7 +11,7 @@ async function requireManagerOrAdmin() {
   if (!user) {
     return { errorResponse: NextResponse.json({ error: "Please sign in to continue." }, { status: 401 }) };
   }
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
     return {
       errorResponse: NextResponse.json(
         { error: "Only administrators or managers can manage menu items and dish costs." },

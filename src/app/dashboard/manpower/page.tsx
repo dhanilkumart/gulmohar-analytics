@@ -25,7 +25,7 @@ export default async function ManpowerPage({
 }) {
   const user = await getCurrentUser();
   if (!user || user.role !== "superuser") {
-    redirect("/dashboard");
+    redirect("/dashboard/sales");
   }
   const resolvedRange = parseGlobalRangeParams(await searchParams);
   const { range, comparison, previousRange } = resolvedRange;

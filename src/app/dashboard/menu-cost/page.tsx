@@ -10,7 +10,7 @@ export const metadata = {
 
 export default async function MenuCostPage() {
   const user = await requireUser();
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
     redirect("/dashboard/wastage");
   }
 

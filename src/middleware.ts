@@ -102,7 +102,7 @@ export async function middleware(request: NextRequest) {
 
   // Admin routing:
   // Admin has full access to all modules
-  if (role === "admin") {
+  if (role === "superuser" || role === "admin") {
     if (pathname === "/") {
       return NextResponse.redirect(new URL("/dashboard/analytics", request.url));
     }

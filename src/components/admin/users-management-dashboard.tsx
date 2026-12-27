@@ -18,7 +18,7 @@ export function UsersManagementDashboard() {
   const [availableOutlets, setAvailableOutlets] = useState<
     { id: string; code: string; name: string; city: string }[]
   >([]);
-  const [currentUserRole, setCurrentUserRole] = useState<"admin" | "manager">("admin");
+  const [currentUserRole, setCurrentUserRole] = useState<"superuser" | "admin" | "manager">("admin");
   const [loading, setLoading] = useState(true);
 
   // Dialog state
@@ -120,7 +120,7 @@ export function UsersManagementDashboard() {
 
   // Actions authorized check
   const canManageUser = (target: UserManagementItem) => {
-    if (currentUserRole === "admin") return true;
+    if (currentUserRole === "superuser" || currentUserRole === "admin") return true;
     if (currentUserRole === "manager") {
       // Manager can only manage Operators
       return target.role === "OPERATOR";

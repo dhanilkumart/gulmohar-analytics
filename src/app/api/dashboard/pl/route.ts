@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Please sign in to continue." }, { status: 401 });
     }
-    if (user.role !== "admin" && user.role !== "manager") {
+    if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
       return NextResponse.json(
         { error: "Only administrators or managers can view P&L." },
         { status: 403 }

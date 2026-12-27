@@ -13,7 +13,7 @@ async function requireAuthorizedUser() {
   if (!user) {
     return { errorResponse: NextResponse.json({ error: "Please sign in to continue." }, { status: 401 }) };
   }
-  if (!["admin", "manager", "operation_manager", "staff"].includes(user.role)) {
+  if (!["superuser", "admin", "manager", "operation_manager", "staff"].includes(user.role)) {
     return {
       errorResponse: NextResponse.json(
         { error: "Only administrators or managers can manage operating expenses." },

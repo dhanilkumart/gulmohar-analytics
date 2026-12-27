@@ -48,7 +48,7 @@ export interface UserManagementItem {
 interface UserFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  currentUserRole: "admin" | "manager";
+  currentUserRole: "superuser" | "admin" | "manager";
   availableOutlets: OutletOption[];
   editingUser?: UserManagementItem | null;
   onSuccess: () => void;
@@ -192,7 +192,15 @@ function UserFormDialogInner({
   // Admin can choose ADMIN, OPERATION_MANAGER, STAFF.
   // Manager can ONLY choose/edit OPERATOR.
   const allowedRoles =
-    currentUserRole === "admin"
+    currentUserRole === "superuser"
+      ? [
+          { value: "ADMIN", label: "Admin" },
+          { value: "STAFF", label: "Staff (Operational Entry)" },
+          { value: "OPERATION_MANAGER", label: "Operation Manager (Operations & Master Data)" },
+          { value: "MANAGER", label: "Manager" },
+          { value: "OPERATOR", label: "Operator" },
+        ]
+      : currentUserRole === "admin"
       ? [
           { value: "STAFF", label: "Staff (Operational Entry)" },
           { value: "OPERATION_MANAGER", label: "Operation Manager (Operations & Master Data)" },

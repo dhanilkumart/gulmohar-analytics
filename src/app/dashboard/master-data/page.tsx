@@ -12,7 +12,7 @@ export default async function MasterDataPage() {
   const user = await requireUser();
 
   // Defense-in-depth: admin and manager (CEO) can access master data
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
     redirect("/dashboard/wastage");
   }
 

@@ -123,7 +123,7 @@ export default async function ReportsPage({
 }) {
   const user = await getCurrentUser();
   if (!user || user.role !== "superuser") {
-    redirect("/dashboard");
+    redirect("/dashboard/sales");
   }
   const params = await searchParams;
   const resolvedRange = parseGlobalRangeParams(params);

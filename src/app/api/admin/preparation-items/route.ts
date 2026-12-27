@@ -14,7 +14,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (user.role !== "admin" && user.role !== "manager") {
+    if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
       return NextResponse.json({ error: "Forbidden: Admin or Manager access required" }, { status: 403 });
     }
 
@@ -75,7 +75,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
-    if (!user || (user.role !== "admin" && user.role !== "manager")) {
+    if (!user || (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager")) {
       return NextResponse.json({ error: "Forbidden: Admin or Manager access required" }, { status: 403 });
     }
 
@@ -165,7 +165,7 @@ export async function POST(request: Request) {
 export async function PUT(request: Request) {
   try {
     const user = await getCurrentUser();
-    if (!user || (user.role !== "admin" && user.role !== "manager")) {
+    if (!user || (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager")) {
       return NextResponse.json({ error: "Forbidden: Admin or Manager access required" }, { status: 403 });
     }
 

@@ -12,7 +12,7 @@ export default async function UserManagementPage() {
   const user = await requireUser();
 
   // Defense-in-depth: only admin and manager (CEO) can access this page
-  if (user.role !== "admin" && user.role !== "manager") {
+  if (user.role !== "superuser" && user.role !== "admin" && user.role !== "manager") {
     redirect("/dashboard/wastage");
   }
 
