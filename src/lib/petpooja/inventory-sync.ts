@@ -52,46 +52,98 @@ export async function syncPurchaseInvoices(params: {
     let upsertedCount = 0;
 
     for (const r of records) {
-      await prisma.petpoojaPurchaseInvoice.upsert({
-        where: {
-          outletId_purchaseId: {
+      await prisma.$transaction(async (tx) => {
+        const upserted = await tx.petpoojaPurchaseInvoice.upsert({
+          where: {
+            outletId_purchaseId: {
+              outletId: params.outletId,
+              purchaseId: r.purchaseId,
+            },
+          },
+          update: {
+            mrnNo: r.mrnNo,
+            invoiceNumber: r.invoiceNumber,
+            type: r.type,
+            receiverType: r.receiverType,
+            gstNo: r.gstNo,
+            invoiceDate: r.invoiceDate,
+            supplierName: r.supplierName,
+            supplierId: r.supplierId,
+            status: r.status,
+            paymentStatus: r.paymentStatus,
+            subtotal: r.subtotal,
+            tax: r.tax,
+            discount: r.discount,
+            deliveryCharge: r.deliveryCharge,
+            roundOffAmount: r.roundOffAmount,
+            paidAmount: r.paidAmount,
+            total: r.total,
+            lineItemCount: r.lineItemCount,
+            rawCreatedOn: r.rawCreatedOn,
+            rawModifiedOn: r.rawModifiedOn,
+            rawPayload: r.rawPayload as never,
+            syncedAt: now,
+          },
+          create: {
+            organizationId: params.organizationId,
             outletId: params.outletId,
             purchaseId: r.purchaseId,
+            mrnNo: r.mrnNo,
+            invoiceNumber: r.invoiceNumber,
+            type: r.type,
+            receiverType: r.receiverType,
+            gstNo: r.gstNo,
+            invoiceDate: r.invoiceDate,
+            supplierName: r.supplierName,
+            supplierId: r.supplierId,
+            status: r.status,
+            paymentStatus: r.paymentStatus,
+            subtotal: r.subtotal,
+            tax: r.tax,
+            discount: r.discount,
+            deliveryCharge: r.deliveryCharge,
+            roundOffAmount: r.roundOffAmount,
+            paidAmount: r.paidAmount,
+            total: r.total,
+            lineItemCount: r.lineItemCount,
+            rawCreatedOn: r.rawCreatedOn,
+            rawModifiedOn: r.rawModifiedOn,
+            rawPayload: r.rawPayload as never,
+            syncedAt: now,
           },
-        },
-        update: {
-          mrnNo: r.mrnNo,
-          invoiceNumber: r.invoiceNumber,
-          invoiceDate: r.invoiceDate,
-          supplierName: r.supplierName,
-          supplierId: r.supplierId,
-          status: r.status,
-          paymentStatus: r.paymentStatus,
-          subtotal: r.subtotal,
-          tax: r.tax,
-          discount: r.discount,
-          deliveryCharge: r.deliveryCharge,
-          total: r.total,
-          syncedAt: now,
-        },
-        create: {
-          organizationId: params.organizationId,
-          outletId: params.outletId,
-          purchaseId: r.purchaseId,
-          mrnNo: r.mrnNo,
-          invoiceNumber: r.invoiceNumber,
-          invoiceDate: r.invoiceDate,
-          supplierName: r.supplierName,
-          supplierId: r.supplierId,
-          status: r.status,
-          paymentStatus: r.paymentStatus,
-          subtotal: r.subtotal,
-          tax: r.tax,
-          discount: r.discount,
-          deliveryCharge: r.deliveryCharge,
-          total: r.total,
-          syncedAt: now,
-        },
+          select: { id: true },
+        });
+
+        await tx.petpoojaPurchaseItem.deleteMany({
+          where: { purchaseInvoiceId: upserted.id },
+        });
+
+        if (r.items.length > 0) {
+          await tx.petpoojaPurchaseItem.createMany({
+            data: r.items.map((item) => ({
+              purchaseInvoiceId: upserted.id,
+              lineIndex: item.lineIndex,
+              itemId: item.itemId,
+              itemName: item.itemName,
+              qty: item.qty,
+              unit: item.unit,
+              lblUnit: item.lblUnit,
+              price: item.price,
+              weightedPrice: item.weightedPrice,
+              amount: item.amount,
+              discount: item.discount,
+              tax1Amount: item.tax1Amount,
+              tax2Amount: item.tax2Amount,
+              tax3Amount: item.tax3Amount,
+              tax4Amount: item.tax4Amount,
+              hsnCode: item.hsnCode,
+              sapCode: item.sapCode,
+              category: item.category,
+              yieldQty: item.yieldQty,
+              rawItem: item.rawItem as never,
+            })),
+          });
+        }
       });
       upsertedCount++;
     }
@@ -141,46 +193,99 @@ export async function syncConsumptionInvoices(params: {
     let upsertedCount = 0;
 
     for (const r of records) {
-      await prisma.petpoojaConsumptionInvoice.upsert({
-        where: {
-          outletId_consumptionInvoiceId: {
+      await prisma.$transaction(async (tx) => {
+        const upserted = await tx.petpoojaConsumptionInvoice.upsert({
+          where: {
+            outletId_consumptionInvoiceId: {
+              outletId: params.outletId,
+              consumptionInvoiceId: r.consumptionInvoiceId,
+            },
+          },
+          update: {
+            mrnNo: r.mrnNo,
+            invoiceNumber: r.invoiceNumber,
+            type: r.type,
+            status: r.status,
+            paymentStatus: r.paymentStatus,
+            invoiceDate: r.invoiceDate,
+            sender: r.sender,
+            receiver: r.receiver,
+            department: r.department,
+            subtotal: r.subtotal,
+            tax: r.tax,
+            discount: r.discount,
+            deliveryCharge: r.deliveryCharge,
+            roundOffAmount: r.roundOffAmount,
+            invoiceTotal: r.invoiceTotal,
+            paidAmount: r.paidAmount,
+            balance: r.balance,
+            lineItemCount: r.lineItemCount,
+            rawCreatedOn: r.rawCreatedOn,
+            rawModifiedOn: r.rawModifiedOn,
+            rawPayload: r.rawPayload as never,
+            syncedAt: now,
+          },
+          create: {
+            organizationId: params.organizationId,
             outletId: params.outletId,
             consumptionInvoiceId: r.consumptionInvoiceId,
+            mrnNo: r.mrnNo,
+            invoiceNumber: r.invoiceNumber,
+            type: r.type,
+            status: r.status,
+            paymentStatus: r.paymentStatus,
+            invoiceDate: r.invoiceDate,
+            sender: r.sender,
+            receiver: r.receiver,
+            department: r.department,
+            subtotal: r.subtotal,
+            tax: r.tax,
+            discount: r.discount,
+            deliveryCharge: r.deliveryCharge,
+            roundOffAmount: r.roundOffAmount,
+            invoiceTotal: r.invoiceTotal,
+            paidAmount: r.paidAmount,
+            balance: r.balance,
+            lineItemCount: r.lineItemCount,
+            rawCreatedOn: r.rawCreatedOn,
+            rawModifiedOn: r.rawModifiedOn,
+            rawPayload: r.rawPayload as never,
+            syncedAt: now,
           },
-        },
-        update: {
-          mrnNo: r.mrnNo,
-          invoiceDate: r.invoiceDate,
-          sender: r.sender,
-          receiver: r.receiver,
-          department: r.department,
-          subtotal: r.subtotal,
-          tax: r.tax,
-          discount: r.discount,
-          invoiceTotal: r.invoiceTotal,
-          paidAmount: r.paidAmount,
-          balance: r.balance,
-          lineItemCount: r.lineItemCount,
-          syncedAt: now,
-        },
-        create: {
-          organizationId: params.organizationId,
-          outletId: params.outletId,
-          consumptionInvoiceId: r.consumptionInvoiceId,
-          mrnNo: r.mrnNo,
-          invoiceDate: r.invoiceDate,
-          sender: r.sender,
-          receiver: r.receiver,
-          department: r.department,
-          subtotal: r.subtotal,
-          tax: r.tax,
-          discount: r.discount,
-          invoiceTotal: r.invoiceTotal,
-          paidAmount: r.paidAmount,
-          balance: r.balance,
-          lineItemCount: r.lineItemCount,
-          syncedAt: now,
-        },
+          select: { id: true },
+        });
+
+        await tx.petpoojaConsumptionItem.deleteMany({
+          where: { consumptionInvoiceId: upserted.id },
+        });
+
+        if (r.items.length > 0) {
+          await tx.petpoojaConsumptionItem.createMany({
+            data: r.items.map((item) => ({
+              consumptionInvoiceId: upserted.id,
+              lineIndex: item.lineIndex,
+              itemId: item.itemId,
+              itemName: item.itemName,
+              qty: item.qty,
+              unit: item.unit,
+              lblUnit: item.lblUnit,
+              price: item.price,
+              weightedPrice: item.weightedPrice,
+              amount: item.amount,
+              discount: item.discount,
+              tax1Amount: item.tax1Amount,
+              tax2Amount: item.tax2Amount,
+              tax3Amount: item.tax3Amount,
+              tax4Amount: item.tax4Amount,
+              hsnCode: item.hsnCode,
+              sapCode: item.sapCode,
+              category: item.category,
+              subCategory: item.subCategory,
+              yieldQty: item.yieldQty,
+              rawItem: item.rawItem as never,
+            })),
+          });
+        }
       });
       upsertedCount++;
     }

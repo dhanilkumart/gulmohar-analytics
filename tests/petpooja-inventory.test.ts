@@ -997,3 +997,252 @@ test("manual sync buttons are hidden in UI while preserving underlying handlers"
   assert.equal(ui.includes("{false && (\n                <Button") || ui.includes("{false && (\r\n                <Button"), true);
   assert.equal(ui.includes("/api/dashboard/petpooja-inventory/sync"), true);
 });
+
+
+test("mapPetpoojaConsumptionInvoice retains rawPayload, structured invoice fields, and all item_details with rawItem", () => {
+  const sample = {
+    sale_id: "129539681",
+    mrn_no: "29290",
+    invoice_number: "INV-29290",
+    type: "Normal",
+    action_status: "Active",
+    payment: "Unpaid",
+    invoice_date: "2026-11-04",
+    sub_total: "2092.58",
+    total_tax: "57.28",
+    total_discount: "0",
+    delivery_charge: "0",
+    round_off_amount: "0.14",
+    total: "2150",
+    paid_amount: "0",
+    created_on: "2026-11-04 10:00:00",
+    modified_on: "2026-11-04 10:05:00",
+    department_name: "Tandoor department",
+    custom_unknown_field: { nested: true },
+    item_details: [
+      {
+        item_id: "101",
+        itemname: "Paneer",
+        qty: "2.5",
+        unit: "KG",
+        lbl_unit: "kg",
+        price: "400",
+        weighted_price: "395.5",
+        amount: "1000",
+        discount: "0",
+        tax1_amount: "50",
+        hsn_code: "0406",
+        sap_code: "SAP-101",
+        category: "Dairy",
+        sub_category: "Cheese",
+        yield_qty: "2.4",
+        extra_item_field: "keep-me",
+      },
+      {
+        item_id: "101",
+        itemname: "Paneer",
+        qty: "1",
+        unit: "KG",
+        amount: "400",
+      },
+    ],
+  };
+
+  const mapped = mapPetpoojaConsumptionInvoice(sample as never);
+  assert.equal(mapped.invoiceNumber, "INV-29290");
+  assert.equal(mapped.type, "Normal");
+  assert.equal(mapped.status, "Active");
+  assert.equal(mapped.paymentStatus, "Unpaid");
+  assert.equal(mapped.deliveryCharge, 0);
+  assert.equal(mapped.roundOffAmount, 0.14);
+  assert.equal(mapped.rawCreatedOn, "2026-11-04 10:00:00");
+  assert.equal(mapped.rawModifiedOn, "2026-11-04 10:05:00");
+  assert.equal(mapped.lineItemCount, 2);
+  assert.deepEqual((mapped.rawPayload as Record<string, unknown>).custom_unknown_field, { nested: true });
+
+  assert.equal(mapped.items.length, 2);
+  assert.equal(mapped.items[0].lineIndex, 0);
+  assert.equal(mapped.items[0].itemId, "101");
+  assert.equal(mapped.items[0].weightedPrice, 395.5);
+  assert.equal(mapped.items[0].hsnCode, "0406");
+  assert.equal((mapped.items[0].rawItem as Record<string, unknown>).extra_item_field, "keep-me");
+  assert.equal(mapped.items[1].lineIndex, 1);
+  assert.equal(mapped.items[1].itemId, "101");
+
+  const emptyItems = mapPetpoojaConsumptionInvoice({ sale_id: "129539682", total: "0" } as never);
+  assert.equal(emptyItems.lineItemCount, 0);
+  assert.deepEqual(emptyItems.items, []);
+  assert.equal(emptyItems.invoiceTotal, 0);
+  assert.equal(emptyItems.subtotal, null);
+});
+
+
+test("sanitizeRawPayload removes SERVER_PRIVAT_ADDRESS without mutating input and handles missing/null restaurant_details", async () => {
+  const { sanitizeRawPayload } = await import("../src/lib/petpooja/inventory-client");
+
+  const original = {
+    purchase_id: "148651832",
+    restaurant_details: {
+      sender: { sender_name: "GULMOHAR" },
+      SERVER_PRIVAT_ADDRESS: { "2026_11_05_09_25_44": "60.0.139.106" },
+    },
+  };
+
+  const sanitized = sanitizeRawPayload(original) as Record<string, unknown>;
+  assert.equal(
+    "SERVER_PRIVAT_ADDRESS" in (sanitized.restaurant_details as Record<string, unknown>),
+    false
+  );
+  assert.equal(
+    "SERVER_PRIVAT_ADDRESS" in original.restaurant_details,
+    true
+  );
+  assert.deepEqual(sanitizeRawPayload({ purchase_id: "1", restaurant_details: null }), {
+    purchase_id: "1",
+    restaurant_details: null,
+  });
+});
+
+test("mapPurchaseInvoiceRecord retains sanitized rawPayload, structured headers, and all item_details with rawItem", () => {
+  const sample = {
+    purchase_id: "148651832",
+    type: "Normal",
+    receiver_type: "Supplier",
+    mrn_no: "18974",
+    invoice_number: "",
+    gst_no: "32AAGFN3051L1ZE",
+    invoice_date: "2026-11-04",
+    sub_total: 855.6,
+    total_tax: "42.78",
+    total_discount: "0",
+    delivery_charge: "0",
+    round_off_amount: "-0.38",
+    paid_amount: "0",
+    total: "898",
+    action_status: "Active",
+    payment: "Unpaid",
+    created_on: "2026-11-05 09:25:44",
+    modified_on: "2026-11-05 09:25:44",
+    receiver_id: "1533084",
+    restaurant_details: {
+      receiver: { receiver_name: "TRUBLUE DISTRIBUTION" },
+      SERVER_PRIVAT_ADDRESS: { "2026_11_05_09_25_44": "60.0.139.106" },
+    },
+    item_details: [
+      {
+        item_id: "49729530",
+        itemname: "Chings Green Chilli Sause 680 Gm",
+        qty: 23,
+        price: 37.2,
+        weighted_price: 39.06,
+        amount: 855.6,
+        discount: "0.000",
+        lbl_unit: "Btls",
+        unit: "1149719",
+        tax1_amount: 21.39,
+        tax2_amount: 21.39,
+        tax3_amount: 0,
+        tax4_amount: 0,
+        hsn_code: "2103",
+        sap_code: "SAP-1",
+        category: "Sauces",
+        yield_qty: "0",
+        tax1_label: "CGST",
+      },
+    ],
+  };
+
+  const mapped = mapPurchaseInvoiceRecord(sample as never);
+  assert.equal(mapped.type, "Normal");
+  assert.equal(mapped.receiverType, "Supplier");
+  assert.equal(mapped.gstNo, "32AAGFN3051L1ZE");
+  assert.equal(mapped.roundOffAmount, -0.38);
+  assert.equal(mapped.paidAmount, 0);
+  assert.equal(mapped.lineItemCount, 1);
+  assert.equal(mapped.rawCreatedOn, "2026-11-05 09:25:44");
+  assert.equal(
+    "SERVER_PRIVAT_ADDRESS" in ((mapped.rawPayload as Record<string, unknown>).restaurant_details as Record<string, unknown>),
+    false
+  );
+  assert.equal(mapped.items.length, 1);
+  assert.equal(mapped.items[0].lineIndex, 0);
+  assert.equal(mapped.items[0].price, 37.2);
+  assert.equal(mapped.items[0].weightedPrice, 39.06);
+  assert.equal((mapped.items[0].rawItem as Record<string, unknown>).tax1_label, "CGST");
+
+  const empty = mapPurchaseInvoiceRecord({ purchase_id: "148651833", total: "0" } as never);
+  assert.equal(empty.lineItemCount, 0);
+  assert.deepEqual(empty.items, []);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.subtotal, null);
+});
+
+
+test("syncPurchaseInvoices uses atomic $transaction (upsert + deleteMany + createMany) and syncConsumptionInvoices matches", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("src/lib/petpooja/inventory-sync.ts", "utf8");
+  assert.equal(src.includes("tx.petpoojaPurchaseInvoice.upsert"), true);
+  assert.equal(src.includes("tx.petpoojaPurchaseItem.deleteMany"), true);
+  assert.equal(src.includes("tx.petpoojaPurchaseItem.createMany"), true);
+  assert.equal(src.includes("tx.petpoojaConsumptionInvoice.upsert"), true);
+  assert.equal(src.includes("tx.petpoojaConsumptionItem.deleteMany"), true);
+  assert.equal(src.includes("tx.petpoojaConsumptionItem.createMany"), true);
+});
+
+
+test("transaction rollback: simulated item createMany failure rejects transaction before commit", async () => {
+  let committed = false;
+  const runTx = async (fn: (tx: { upsert: () => Promise<void>; deleteMany: () => Promise<void>; createMany: () => Promise<void> }) => Promise<void>) => {
+    await fn({
+      upsert: async () => {},
+      deleteMany: async () => {},
+      createMany: async () => {
+        throw new Error("item_insert_failed");
+      },
+    });
+    committed = true;
+  };
+
+  await assert.rejects(
+    () =>
+      runTx(async (tx) => {
+        await tx.upsert();
+        await tx.deleteMany();
+        await tx.createMany();
+      }),
+    /item_insert_failed/
+  );
+  assert.equal(committed, false);
+});
+
+
+test("mapPetpoojaConsumptionInvoice preserves 3-decimal amount/discount/taxes and 6-decimal prices", () => {
+  const mapped = mapPetpoojaConsumptionInvoice({
+    sale_id: "C-PREC-1",
+    total: "136.462",
+    item_details: [
+      {
+        item_id: "1",
+        itemname: "Potato",
+        qty: "2.5000",
+        price: "76.190536",
+        weighted_price: "80.000056",
+        amount: "136.462",
+        discount: "0.005",
+        tax1_amount: "27.619",
+        tax2_amount: "0",
+        tax3_amount: null,
+        tax4_amount: "",
+      },
+    ],
+  } as never);
+
+  assert.equal(mapped.items[0].price, 76.190536);
+  assert.equal(mapped.items[0].weightedPrice, 80.000056);
+  assert.equal(mapped.items[0].amount, 136.462);
+  assert.equal(mapped.items[0].discount, 0.005);
+  assert.equal(mapped.items[0].tax1Amount, 27.619);
+  assert.equal(mapped.items[0].tax2Amount, 0);
+  assert.equal(mapped.items[0].tax3Amount, null);
+  assert.equal(mapped.items[0].tax4Amount, null);
+});

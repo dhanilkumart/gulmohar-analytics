@@ -756,3 +756,146 @@ test("getPurchasesConsumptionOverview tags consumption source for all/imported/m
     await prisma.organization.deleteMany({ where: { id: org.id } });
   }
 });
+
+
+test("syncPurchaseInvoices and syncConsumptionInvoices persist 3-layer data atomically in PostgreSQL", async () => {
+  const { syncPurchaseInvoices, syncConsumptionInvoices } = await import("../src/lib/petpooja/inventory-sync");
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const org = await prisma.organization.create({
+    data: { name: `3Layer Org ${suffix}`, code: `3LO-${suffix}` },
+  });
+  const outlet = await prisma.outlet.create({
+    data: { organizationId: org.id, name: `3Layer Outlet ${suffix}`, code: `3LOL-${suffix}`, city: "Kozhikode" },
+  });
+
+  try {
+    let purchaseItems = [
+      { item_id: "I-1", itemname: "Paneer", qty: "2", price: "400", amount: "800" },
+      { item_id: "I-1", itemname: "Paneer", qty: "1", price: "400", amount: "400" },
+    ];
+    const purchaseFetch = (async () =>
+      new Response(
+        JSON.stringify({
+          success: "1",
+          purchases: [
+            {
+              purchase_id: `P-3L-${suffix}`,
+              type: "Normal",
+              receiver_type: "Supplier",
+              mrn_no: "MRN-1",
+              invoice_date: "2026-11-10",
+              total: "1200",
+              restaurant_details: {
+                receiver: { receiver_name: "Supplier A" },
+                SERVER_PRIVAT_ADDRESS: { "2026_11_10": "10.0.0.1" },
+              },
+              item_details: purchaseItems,
+            },
+          ],
+        }),
+        { status: 200 }
+      )) as typeof fetch;
+
+    const pConfig = {
+      appKey: "k",
+      appSecret: "s",
+      accessToken: "t",
+      menuSharingCode: "m",
+      fetchImpl: purchaseFetch,
+    };
+
+    // 1. Initial purchase sync -> 1 invoice, 2 items, redacted rawPayload
+    await syncPurchaseInvoices({
+      organizationId: org.id,
+      outletId: outlet.id,
+      fromDate: "10-11-2026",
+      toDate: "10-11-2026",
+      config: pConfig,
+    });
+    const pInv1 = await prisma.petpoojaPurchaseInvoice.findUniqueOrThrow({
+      where: { outletId_purchaseId: { outletId: outlet.id, purchaseId: `P-3L-${suffix}` } },
+      include: { items: { orderBy: { lineIndex: "asc" } } },
+    });
+    assert.equal(pInv1.items.length, 2);
+    assert.equal(
+      "SERVER_PRIVAT_ADDRESS" in ((pInv1.rawPayload as Record<string, unknown>).restaurant_details as Record<string, unknown>),
+      false
+    );
+
+    // 2. Repeated sync with empty items -> updates same invoice, clears items
+    purchaseItems = [];
+    await syncPurchaseInvoices({
+      organizationId: org.id,
+      outletId: outlet.id,
+      fromDate: "10-11-2026",
+      toDate: "10-11-2026",
+      config: pConfig,
+    });
+    const pInv2 = await prisma.petpoojaPurchaseInvoice.findUniqueOrThrow({
+      where: { outletId_purchaseId: { outletId: outlet.id, purchaseId: `P-3L-${suffix}` } },
+      include: { items: true },
+    });
+    assert.equal(pInv2.id, pInv1.id);
+    assert.equal(pInv2.items.length, 0);
+
+    // 3. Consumption sync -> 1 invoice, 1 item
+    const consFetch = (async () =>
+      new Response(
+        JSON.stringify({
+          success: "1",
+          sales: [
+            {
+              sale_id: `C-3L-${suffix}`,
+              mrn_no: "CMRN-1",
+              invoice_date: "2026-11-10",
+              total: "500",
+              department_name: "Kitchen",
+              restaurant_details: { SERVER_PRIVAT_ADDRESS: { "2026_11_10": "10.0.0.2" } },
+              item_details: [{ item_id: "CI-1", itemname: "Oil", qty: "5", amount: "500" }],
+            },
+          ],
+        }),
+        { status: 200 }
+      )) as typeof fetch;
+
+    await syncConsumptionInvoices({
+      organizationId: org.id,
+      outletId: outlet.id,
+      fromDate: "10-11-2026",
+      toDate: "10-11-2026",
+      config: { ...pConfig, fetchImpl: consFetch },
+    });
+    const cInv = await prisma.petpoojaConsumptionInvoice.findUniqueOrThrow({
+      where: { outletId_consumptionInvoiceId: { outletId: outlet.id, consumptionInvoiceId: `C-3L-${suffix}` } },
+      include: { items: true },
+    });
+    assert.equal(cInv.items.length, 1);
+
+    // 4. Real PostgreSQL $transaction rollback on item constraint/insert failure
+    await assert.rejects(async () => {
+      await prisma.$transaction(async (tx) => {
+        await tx.petpoojaPurchaseInvoice.update({
+          where: { id: pInv1.id },
+          data: { mrnNo: "SHOULD-ROLLBACK" },
+        });
+        await tx.petpoojaPurchaseItem.createMany({
+          data: [
+            { purchaseInvoiceId: pInv1.id, lineIndex: 0, itemName: "A" },
+            { purchaseInvoiceId: pInv1.id, lineIndex: 0, itemName: "DUP-LINE-INDEX" },
+          ],
+        });
+      });
+    });
+    const afterRollback = await prisma.petpoojaPurchaseInvoice.findUniqueOrThrow({
+      where: { id: pInv1.id },
+      include: { items: true },
+    });
+    assert.equal(afterRollback.mrnNo, "MRN-1");
+    assert.equal(afterRollback.items.length, 0);
+  } finally {
+    await prisma.petpoojaPurchaseInvoice.deleteMany({ where: { organizationId: org.id } });
+    await prisma.petpoojaConsumptionInvoice.deleteMany({ where: { organizationId: org.id } });
+    await prisma.outlet.deleteMany({ where: { organizationId: org.id } });
+    await prisma.organization.deleteMany({ where: { id: org.id } });
+  }
+});

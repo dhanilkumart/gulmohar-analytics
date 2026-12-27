@@ -187,3 +187,24 @@ docker ps -a --filter name=gulmohar-petpooja-sync-scheduled
 ```
 
 Also inspect the worker state/history files using the approved host procedure. Never paste secrets, raw customer data or full POS payloads into logs or chat.
+
+
+## Historical Inventory Backfill Procedure (Local Three-Layer)
+
+- **Purpose & Scope:** Historical Purchase and Consumption three-layer backfill (`raw_payload`, structured invoice headers, and `petpooja_purchase_items` / `petpooja_consumption_items` with `raw_item`) for `2026-11-01` through `2026-12-24` on the **local development database** (`localhost:5432`, `gulmohar_analytics`, container `gulmohar-postgres`). Production `shared-postgres` is separate and must never be targeted unintentionally.
+- **Exact Command (Git Bash / MINGW64 — uses `export` rather than PowerShell `$env:`):**
+  ```bash
+  export SYNC_EXPECTED_DB_HOST="localhost"
+  export SYNC_EXPECTED_DATABASE="gulmohar_analytics"
+
+  npx tsx scripts/petpooja-daily-sync.ts --inventory-from=2026-11-01 --inventory-to=2026-12-24
+  ```
+  `SYNC_EXPECTED_DB_HOST` and `SYNC_EXPECTED_DATABASE` act as safety guards so the worker aborts immediately if `DATABASE_URL` points to an unexpected host/database.
+- **Implementation Flow:** `scripts/petpooja-daily-sync.ts` -> `runInventoryBackfill` (`src/lib/petpooja/inventory-sync.ts`) -> 7-day inclusive batches (`inventory-backfill-state.json` for resumability, separate from Sales `state.json`) -> `syncPurchaseInvoices` / `syncConsumptionInvoices` -> `fetchAllPurchaseInvoices` / `fetchAllConsumptionInvoices` (`refId` pagination, 50/page, `sanitizeRawPayload` redacting `restaurant_details.SERVER_PRIVAT_ADDRESS`) -> atomic `prisma.$transaction` upsert + child item replacement, preserving `daily_purchase_entries` / `daily_consumption_entries`.
+- **Actual Local Execution Results (`2026-11-01`–`2026-12-24`):**
+  - **Purchase:** `762` invoices, `8` batches, `4,834` child items, `0` null `raw_payload`, `0` `SERVER_PRIVAT_ADDRESS`, `0` `line_item_count` mismatches.
+  - **Consumption:** `1,319` invoices, `8` batches, `12,103` child items, `0` null `raw_payload`, `0` `SERVER_PRIVAT_ADDRESS`, `0` `line_item_count` mismatches.
+  - **Total:** `2,081` invoices, `16` batches, worker exit code `0`, manual entries `0` / `0` (unchanged).
+- **Safeguards:** Always verify `SYNC_EXPECTED_DB_HOST` and `SYNC_EXPECTED_DATABASE`, never bypass DB checks, reconcile counts and `raw_payload` after every run, and never use destructive reset/truncate operations.
+- **Item Precision Standard:** Both `petpooja_purchase_items` and `petpooja_consumption_items` store `price`/`weighted_price` at `DECIMAL(14,6)`, `qty`/`yield_qty` at `DECIMAL(14,4)`, and `amount`/`discount`/`tax1_amount`–`tax4_amount` at `DECIMAL(12,3)` to preserve exact Petpooja source precision; display/reporting layers apply presentation rounding.
+- **Consumption Precision Correction Applied (`20261227030000_align_consumption_item_precision`):** Upgraded `petpooja_consumption_items` from `DECIMAL(12,2)`/`DECIMAL(12,4)` to `DECIMAL(12,3)` (`amount`, `discount`, `tax1_amount`–`tax4_amount`) and `DECIMAL(14,6)` (`price`, `weighted_price`) and restored exact source values from existing `raw_item` JSON without re-fetching from Petpooja. Reconciled all `12,103` rows with **0 mismatches** across all 8 fields.

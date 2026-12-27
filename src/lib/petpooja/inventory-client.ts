@@ -74,10 +74,35 @@ export interface RawPetpoojaConsumptionRecord {
   } | null;
 }
 
+export interface MappedPurchaseItem {
+  lineIndex: number;
+  itemId: string | null;
+  itemName: string | null;
+  qty: number | null;
+  unit: string | null;
+  lblUnit: string | null;
+  price: number | null;
+  weightedPrice: number | null;
+  amount: number | null;
+  discount: number | null;
+  tax1Amount: number | null;
+  tax2Amount: number | null;
+  tax3Amount: number | null;
+  tax4Amount: number | null;
+  hsnCode: string | null;
+  sapCode: string | null;
+  category: string | null;
+  yieldQty: number | null;
+  rawItem: unknown;
+}
+
 export interface MappedPurchaseInvoice {
   purchaseId: string;
   mrnNo: string | null;
   invoiceNumber: string | null;
+  type: string | null;
+  receiverType: string | null;
+  gstNo: string | null;
   invoiceDate: Date | null;
   supplierName: string | null;
   supplierId: string | null;
@@ -87,12 +112,46 @@ export interface MappedPurchaseInvoice {
   tax: number | null;
   discount: number | null;
   deliveryCharge: number | null;
+  roundOffAmount: number | null;
+  paidAmount: number | null;
   total: number | null;
+  lineItemCount: number;
+  rawCreatedOn: string | null;
+  rawModifiedOn: string | null;
+  rawPayload: unknown;
+  items: MappedPurchaseItem[];
+}
+
+export interface MappedConsumptionItem {
+  lineIndex: number;
+  itemId: string | null;
+  itemName: string | null;
+  qty: number | null;
+  unit: string | null;
+  lblUnit: string | null;
+  price: number | null;
+  weightedPrice: number | null;
+  amount: number | null;
+  discount: number | null;
+  tax1Amount: number | null;
+  tax2Amount: number | null;
+  tax3Amount: number | null;
+  tax4Amount: number | null;
+  hsnCode: string | null;
+  sapCode: string | null;
+  category: string | null;
+  subCategory: string | null;
+  yieldQty: number | null;
+  rawItem: unknown;
 }
 
 export interface MappedConsumptionInvoice {
   consumptionInvoiceId: string;
   mrnNo: string | null;
+  invoiceNumber: string | null;
+  type: string | null;
+  status: string | null;
+  paymentStatus: string | null;
   invoiceDate: Date | null;
   sender: string | null;
   receiver: string | null;
@@ -100,10 +159,16 @@ export interface MappedConsumptionInvoice {
   subtotal: number | null;
   tax: number | null;
   discount: number | null;
+  deliveryCharge: number | null;
+  roundOffAmount: number | null;
   invoiceTotal: number | null;
   paidAmount: number | null;
   balance: number | null;
   lineItemCount: number;
+  rawCreatedOn: string | null;
+  rawModifiedOn: string | null;
+  rawPayload: unknown;
+  items: MappedConsumptionItem[];
 }
 
 function toNullableString(val: unknown): string | null {
@@ -187,15 +252,60 @@ export function isSupplierPurchaseRecord(raw: RawPetpoojaPurchaseRecord): boolea
   return raw.type === "Normal" && raw.receiver_type === "Supplier";
 }
 
+export function sanitizeRawPayload(raw: unknown): unknown {
+  if (raw === undefined || raw === null) return null;
+  const cloned = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
+  if (
+    cloned &&
+    typeof cloned === "object" &&
+    cloned.restaurant_details &&
+    typeof cloned.restaurant_details === "object" &&
+    !Array.isArray(cloned.restaurant_details)
+  ) {
+    delete (cloned.restaurant_details as Record<string, unknown>).SERVER_PRIVAT_ADDRESS;
+  }
+  return cloned;
+}
+
 export function mapPurchaseInvoiceRecord(raw: RawPetpoojaPurchaseRecord): MappedPurchaseInvoice {
   const purchaseId = toNullableString(raw.purchase_id);
   if (!purchaseId) {
     throw new PetpoojaApiError("Petpooja purchase record is missing purchase_id");
   }
+  const rawRecord = raw as unknown as Record<string, unknown>;
+  const rawItems = Array.isArray(rawRecord.item_details) ? rawRecord.item_details : [];
+  const items: MappedPurchaseItem[] = rawItems.map((item, lineIndex) => {
+    const rec = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    return {
+      lineIndex,
+      itemId: toNullableString(rec.item_id),
+      itemName: toNullableString(rec.itemname),
+      qty: toNullableNumber(rec.qty),
+      unit: toNullableString(rec.unit),
+      lblUnit: toNullableString(rec.lbl_unit),
+      price: toNullableNumber(rec.price),
+      weightedPrice: toNullableNumber(rec.weighted_price),
+      amount: toNullableNumber(rec.amount),
+      discount: toNullableNumber(rec.discount),
+      tax1Amount: toNullableNumber(rec.tax1_amount),
+      tax2Amount: toNullableNumber(rec.tax2_amount),
+      tax3Amount: toNullableNumber(rec.tax3_amount),
+      tax4Amount: toNullableNumber(rec.tax4_amount),
+      hsnCode: toNullableString(rec.hsn_code),
+      sapCode: toNullableString(rec.sap_code),
+      category: toNullableString(rec.category),
+      yieldQty: toNullableNumber(rec.yield_qty),
+      rawItem: JSON.parse(JSON.stringify(item ?? {})),
+    };
+  });
+
   return {
     purchaseId,
     mrnNo: toNullableString(raw.mrn_no),
     invoiceNumber: toNullableString(raw.invoice_number),
+    type: toNullableString(raw.type),
+    receiverType: toNullableString(raw.receiver_type),
+    gstNo: toNullableString(rawRecord.gst_no),
     invoiceDate: parsePetpoojaInvoiceDate(raw.invoice_date),
     supplierName: toNullableString(raw.restaurant_details?.receiver?.receiver_name),
     supplierId: toNullableString(raw.receiver_id),
@@ -205,7 +315,14 @@ export function mapPurchaseInvoiceRecord(raw: RawPetpoojaPurchaseRecord): Mapped
     tax: toNullableNumber(raw.total_tax),
     discount: toNullableNumber(raw.total_discount),
     deliveryCharge: toNullableNumber(raw.delivery_charge),
+    roundOffAmount: toNullableNumber(rawRecord.round_off_amount),
+    paidAmount: toNullableNumber(rawRecord.paid_amount),
     total: toNullableNumber(raw.total),
+    lineItemCount: rawItems.length,
+    rawCreatedOn: toNullableString(rawRecord.created_on),
+    rawModifiedOn: toNullableString(rawRecord.modified_on),
+    rawPayload: sanitizeRawPayload(raw),
+    items,
   };
 }
 
@@ -229,9 +346,42 @@ export function mapPetpoojaConsumptionInvoice(
         ? Number((invoiceTotal - paidAmount).toFixed(2))
         : null;
 
+  const rawItems = Array.isArray(raw.item_details) ? raw.item_details : [];
+  const items: MappedConsumptionItem[] = rawItems.map((item, lineIndex) => {
+    const rec = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    return {
+      lineIndex,
+      itemId: toNullableString(rec.item_id),
+      itemName: toNullableString(rec.itemname),
+      qty: toNullableNumber(rec.qty),
+      unit: toNullableString(rec.unit),
+      lblUnit: toNullableString(rec.lbl_unit),
+      price: toNullableNumber(rec.price),
+      weightedPrice: toNullableNumber(rec.weighted_price),
+      amount: toNullableNumber(rec.amount),
+      discount: toNullableNumber(rec.discount),
+      tax1Amount: toNullableNumber(rec.tax1_amount),
+      tax2Amount: toNullableNumber(rec.tax2_amount),
+      tax3Amount: toNullableNumber(rec.tax3_amount),
+      tax4Amount: toNullableNumber(rec.tax4_amount),
+      hsnCode: toNullableString(rec.hsn_code),
+      sapCode: toNullableString(rec.sap_code),
+      category: toNullableString(rec.category),
+      subCategory: toNullableString(rec.sub_category),
+      yieldQty: toNullableNumber(rec.yield_qty),
+      rawItem: JSON.parse(JSON.stringify(item ?? {})),
+    };
+  });
+
+  const rawRecord = raw as unknown as Record<string, unknown>;
+
   return {
     consumptionInvoiceId,
     mrnNo: toNullableString(raw.mrn_no),
+    invoiceNumber: toNullableString(rawRecord.invoice_number),
+    type: toNullableString(rawRecord.type),
+    status: toNullableString(rawRecord.action_status),
+    paymentStatus: toNullableString(rawRecord.payment),
     invoiceDate: parsePetpoojaInvoiceDate(raw.invoice_date),
     sender: toNullableString(raw.restaurant_details?.sender?.sender_name),
     receiver: toNullableString(raw.restaurant_details?.receiver?.receiver_name),
@@ -241,10 +391,16 @@ export function mapPetpoojaConsumptionInvoice(
     subtotal,
     tax,
     discount,
+    deliveryCharge: toNullableNumber(rawRecord.delivery_charge),
+    roundOffAmount: toNullableNumber(rawRecord.round_off_amount),
     invoiceTotal,
     paidAmount,
     balance,
-    lineItemCount: Array.isArray(raw.item_details) ? raw.item_details.length : 0,
+    lineItemCount: rawItems.length,
+    rawCreatedOn: toNullableString(rawRecord.created_on),
+    rawModifiedOn: toNullableString(rawRecord.modified_on),
+    rawPayload: sanitizeRawPayload(raw),
+    items,
   };
 }
 
