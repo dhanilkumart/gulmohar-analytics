@@ -6,6 +6,8 @@ import { inr, num } from "@/lib/format";
 import type { CategorySalesRow } from "@/lib/analytics/analytics-kpis";
 
 export function CategorySalesTable({ rows }: { rows: CategorySalesRow[] }) {
+  const totalSalesAmount = rows.reduce((sum, r) => sum + r.amount, 0);
+
   const columns: Column<CategorySalesRow>[] = [
     {
       key: "categoryName",
@@ -28,6 +30,15 @@ export function CategorySalesTable({ rows }: { rows: CategorySalesRow[] }) {
       className: "whitespace-nowrap",
       sortValue: (r) => r.amount,
       cell: (r) => <span className="font-semibold">{inr(r.amount)}</span>,
+    },
+    {
+      key: "pctOfSales",
+      header: "% of Sales",
+      align: "right",
+      className: "whitespace-nowrap tabular-nums",
+      sortValue: (r) => (totalSalesAmount > 0 ? (r.amount / totalSalesAmount) * 100 : 0),
+      cell: (r) =>
+        `${(totalSalesAmount > 0 ? (r.amount / totalSalesAmount) * 100 : 0).toFixed(2)}%`,
     },
   ];
 

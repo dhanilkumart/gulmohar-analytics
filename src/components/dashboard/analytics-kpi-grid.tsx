@@ -282,7 +282,7 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       id: "estimated-contribution",
       historyIconBackground: "#ff9757",
       historyIconColor: "#431407",
-      label: "Estimated Contribution",
+      label: "Est. Contribution",
       value: data.contribution.contribution !== null ? inr(data.contribution.contribution, { decimals: 0 }) : "—",
       gradient: "burnt-orange",
       status: data.contribution.isComplete
@@ -308,7 +308,7 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         { label: "Material Cost – Cancelled orders", value: inr(data.contribution.cancelledMaterialCost) },
         { label: "Total Material Cost", value: inr(data.contribution.foodCost) },
         { label: "Parcel Charge (Included in Sales)", value: inr(data.contribution.parcelChargeAmount) },
-        { label: "Estimated Contribution", value: inr(data.contribution.contribution) },
+        { label: "Est. Contribution", value: inr(data.contribution.contribution) },
       ],
       missingInputs: data.contribution.incompleteComponents.flatMap((c) => {
         if (c === "Food Cost" && data.contribution.missingCostDishes.length > 0) {
@@ -326,7 +326,7 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
       id: "cancelled-invoice-value",
       historyIconBackground: "#ffc171",
       historyIconColor: "#422006",
-      label: "Cancelled Invoice Value",
+      label: "CIV",
       value: inr(data.cancelledInvoiceValue, { decimals: 0 }),
       gradient: "saffron-amber",
       status: "Complete",
@@ -337,7 +337,7 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         "Cancelled and complimentary order records in the Orders page.",
       ],
       breakdown: [
-        { label: "Cancelled Invoice Value", value: inr(data.cancelledInvoiceValue) },
+        { label: "CIV", value: inr(data.cancelledInvoiceValue) },
         { label: "Cancelled Order Count", value: num(data.cancelledOrderCount) },
         { label: "Complimentary Value (Separate)", value: inr(data.complimentaryValue) },
         { label: "Complimentary Order Count", value: num(data.complimentaryOrderCount) },
@@ -353,11 +353,20 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {kpis.slice(0, 5).map((kpi, idx) => (
           <div
             key={kpi.id}
-            className={`flex flex-col gap-1.5 ${idx < 2 ? "xl:col-span-3" : "xl:col-span-2"}`}
+            title={
+              kpi.id === "apc"
+                ? "Average Per Cover"
+                : kpi.label === "Est. Contribution"
+                  ? "Estimated Contribution"
+                  : kpi.label === "CIV"
+                    ? "Cancelled Invoice Value"
+                    : undefined
+            }
+            className="flex flex-col gap-1.5"
           >
             <MetricCard
               label={kpi.label}
@@ -409,7 +418,7 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         ))}
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {kpis.slice(5).map((kpi) => (
           <div key={kpi.id} className="flex flex-col gap-1.5">
             <MetricCard

@@ -1,5 +1,6 @@
 "use client";
 
+import { Info } from "lucide-react";
 import { StandardDataTable, type StandardColumnDef } from "@/components/data-table";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { inr, pct } from "@/lib/format";
@@ -43,11 +44,36 @@ const COLUMNS: StandardColumnDef<DailyRow>[] = [
   },
   {
     id: "totalConsumption",
-    header: "Total Consumption",
+    header: (
+      <span className="inline-flex items-center justify-end gap-1">
+        <span>Total Consumption</span>
+        <span
+          className="group relative inline-flex cursor-help items-center text-muted-foreground"
+          tabIndex={0}
+          aria-label="Excluding cancelled values"
+        >
+          <Info className="h-3.5 w-3.5" />
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute right-0 top-full z-30 mt-1 hidden whitespace-nowrap rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-normal text-white shadow-md group-hover:block group-focus-visible:block"
+          >
+            Excluding cancelled values
+          </span>
+        </span>
+      </span>
+    ),
     align: "right",
     sortable: false,
     className: "font-normal whitespace-nowrap",
     cell: (row) => (row.totalConsumption !== null ? inr(row.totalConsumption) : "—"),
+  },
+  {
+    id: "cancelledConsumption",
+    header: "Cancelled Consumption",
+    align: "right",
+    sortable: false,
+    className: "font-normal whitespace-nowrap",
+    cell: (row) => (row.cancelledConsumption > 0 ? inr(row.cancelledConsumption) : "—"),
   },
   {
     id: "consumptionPct",
@@ -78,6 +104,9 @@ export function DailySalesPurchaseConsumptionSection({
           {data.totals.totalConsumption !== null ? inr(data.totals.totalConsumption) : "—"}
         </TableCell>
         <TableCell className="text-right font-semibold tabular-nums">
+          {data.totals.cancelledConsumption > 0 ? inr(data.totals.cancelledConsumption) : "—"}
+        </TableCell>
+        <TableCell className="text-right font-semibold tabular-nums">
           {data.totals.consumptionPct !== null ? pct(data.totals.consumptionPct) : "—"}
         </TableCell>
       </TableRow>
@@ -103,7 +132,7 @@ export function DailySalesPurchaseConsumptionSection({
         footer={footer}
         emptyTitle="No dates in selected range."
         emptyDescription=""
-        maxHeight="420px"
+        maxHeight="552px"
         className="h-full gap-0"
       />
     </div>

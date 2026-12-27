@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import * as echarts from "echarts";
+import { Info } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { inr } from "@/lib/format";
@@ -124,11 +125,65 @@ export function ProfitabilityTrendSection({
                 </div>
               </>
             ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-muted-foreground">Latest Month ({latest.monthLabel}) EBITDA: </span>
-                <Badge variant="outline" className="text-xs text-amber-700 border-amber-300 bg-amber-50">
-                  Unavailable — Incomplete inputs in {latest.monthLabel}
-                </Badge>
+              <div className="flex w-full flex-col gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-foreground">
+                      {latest.monthLabel} — Incomplete Financial Data
+                    </span>
+                    <Badge variant="outline" className="text-xs text-amber-700 border-amber-300 bg-amber-50">
+                      EBITDA Unavailable
+                    </Badge>
+                  </div>
+                  <span
+                    className="group relative inline-flex cursor-help items-center gap-1 text-xs text-muted-foreground"
+                    tabIndex={0}
+                    aria-label="6-month data completeness details"
+                  >
+                    <Info className="h-3.5 w-3.5" />
+                    <span>6-month status</span>
+                    <span
+                      role="tooltip"
+                      className="pointer-events-none absolute right-0 top-full z-30 mt-1 hidden w-72 rounded-md border border-slate-700 bg-slate-900 p-2.5 text-xs font-normal text-white shadow-md group-hover:block group-focus-visible:block"
+                    >
+                      <span className="mb-1 block font-semibold">Monthly Data Completeness</span>
+                      {points.map((pt) => (
+                        <span key={pt.monthKey} className="block text-[11px] leading-relaxed">
+                          {pt.monthLabel}: Sales {pt.netSales > 0 ? "Available" : "Unavailable"} · Consumption{" "}
+                          {pt.hasConsumptionData ? "Available" : "Historical data unavailable"} · OpEx{" "}
+                          {pt.hasExpenseData ? "Available" : "Not entered"}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span>
+                    Net Sales —{" "}
+                    <strong className={latest.netSales > 0 ? "text-emerald-700" : "text-amber-700"}>
+                      {latest.netSales > 0 ? "Available" : "Not available"}
+                    </strong>
+                  </span>
+                  <span>
+                    Consumption —{" "}
+                    <strong className={latest.hasConsumptionData ? "text-emerald-700" : "text-amber-700"}>
+                      {latest.hasConsumptionData ? "Available" : "Historical data unavailable"}
+                    </strong>
+                  </span>
+                  <span>
+                    Operating Expenses —{" "}
+                    <strong className={latest.hasExpenseData ? "text-emerald-700" : "text-amber-700"}>
+                      {latest.hasExpenseData ? "Available" : "Not entered"}
+                    </strong>
+                  </span>
+                </div>
+                <p className="text-xs text-amber-800">
+                  {!latest.hasExpenseData && latest.hasConsumptionData
+                    ? `Please add ${latest.monthLabel} operating expenses to calculate EBITDA.`
+                    : !latest.hasConsumptionData && !latest.hasExpenseData
+                      ? "Historical consumption data is unavailable and operating expenses have not been entered."
+                      : "Complete missing financial inputs to calculate EBITDA."}
+                </p>
               </div>
             )}
           </div>

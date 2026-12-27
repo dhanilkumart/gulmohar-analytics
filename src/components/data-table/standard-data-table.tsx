@@ -255,12 +255,12 @@ export function StandardDataTable<T>({
         />
       </CardHeader>
 
-      <CardContent className="flex flex-1 flex-col justify-between gap-3">
+      <CardContent className="flex min-h-0 flex-1 flex-col justify-between gap-3">
         {error ? (
           <ErrorState message={error} onRetry={onRetry} />
         ) : (
           <div
-            className="overflow-auto [&_[data-slot=table-container]]:overflow-visible"
+            className="min-h-0 flex-1 overflow-auto [&_[data-slot=table-container]]:overflow-visible"
             style={{ maxHeight }}
           >
             <Table>

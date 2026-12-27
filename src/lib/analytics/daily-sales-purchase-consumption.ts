@@ -6,6 +6,7 @@ export interface DailySalesPurchaseConsumptionRow {
   totalSales: number | null;
   totalPurchases: number | null;
   totalConsumption: number | null;
+  cancelledConsumption: number;
   consumptionPct: number | null;
 }
 
@@ -15,6 +16,7 @@ export interface DailySalesPurchaseConsumptionData {
     totalSales: number;
     totalPurchases: number | null;
     totalConsumption: number | null;
+    cancelledConsumption: number;
     consumptionPct: number | null;
   };
   hasIncompleteDailyData: boolean;
@@ -39,19 +41,22 @@ export function buildDailySalesPurchaseConsumption(
   dates: string[],
   salesByDate: Map<string, number>,
   purchasesByDate: Map<string, number>,
-  consumptionByDate: Map<string, number>
+  consumptionByDate: Map<string, number>,
+  cancelledConsumptionByDate: Map<string, number> = new Map()
 ): DailySalesPurchaseConsumptionData {
   let sumSales = 0;
   let sumPurchases = 0;
   let hasAnyPurchase = false;
   let sumConsumption = 0;
   let hasAnyConsumption = false;
+  let sumCancelledConsumption = 0;
   let hasMissing = false;
 
   const rows: DailySalesPurchaseConsumptionRow[] = dates.map((date) => {
     const sales = salesByDate.has(date) ? salesByDate.get(date)! : null;
     const purchases = purchasesByDate.has(date) ? purchasesByDate.get(date)! : null;
     const consumption = consumptionByDate.has(date) ? consumptionByDate.get(date)! : null;
+    const cancelledConsumption = cancelledConsumptionByDate.get(date) ?? 0;
 
     if (sales !== null) sumSales += sales;
     if (purchases !== null) {
@@ -66,6 +71,7 @@ export function buildDailySalesPurchaseConsumption(
     } else {
       hasMissing = true;
     }
+    sumCancelledConsumption += cancelledConsumption;
 
     const consumptionPct =
       consumption !== null && sales !== null && sales > 0
@@ -77,6 +83,7 @@ export function buildDailySalesPurchaseConsumption(
       totalSales: sales,
       totalPurchases: purchases,
       totalConsumption: consumption,
+      cancelledConsumption,
       consumptionPct,
     };
   });
@@ -94,6 +101,7 @@ export function buildDailySalesPurchaseConsumption(
       totalSales: sumSales,
       totalPurchases,
       totalConsumption,
+      cancelledConsumption: sumCancelledConsumption,
       consumptionPct: overallPct,
     },
     hasIncompleteDailyData: hasMissing,
@@ -114,7 +122,7 @@ export async function getDailySalesPurchaseConsumption(
     : `AND o.organization_id = $3::uuid`;
   const scopeParam = scope.outletId ?? scope.organizationId;
 
-  const [salesRows, purchaseRows, consumptionRows] = await Promise.all([
+  const [salesRows, purchaseRows, consumptionRows, cancelledConsumptionRows] = await Promise.all([
     prisma.$queryRawUnsafe<Array<{ date: string; amount: number }>>(
       `
       SELECT
@@ -174,6 +182,7 @@ export async function getDailySalesPurchaseConsumption(
         JOIN outlets o ON o.id = e.outlet_id
         WHERE e.invoice_date >= $1::date
           AND e.invoice_date <= $2::date
+          AND (e.raw_payload IS NULL OR e.raw_payload->>'action_status' IS NULL OR LOWER(e.raw_payload->>'action_status') <> 'cancelled')
           ${entryOutletFilter}
         GROUP BY e.invoice_date
         UNION ALL
@@ -193,13 +202,38 @@ export async function getDailySalesPurchaseConsumption(
       range.to,
       scopeParam
     ),
+    prisma.$queryRawUnsafe<Array<{ date: string; amount: number }>>(
+      `
+      SELECT
+        e.invoice_date::text AS date,
+        COALESCE(SUM(e.invoice_total), 0)::float AS amount
+      FROM petpooja_consumption_invoices e
+      JOIN outlets o ON o.id = e.outlet_id
+      WHERE e.invoice_date >= $1::date
+        AND e.invoice_date <= $2::date
+        AND e.raw_payload IS NOT NULL
+        AND LOWER(e.raw_payload->>'action_status') = 'cancelled'
+        ${entryOutletFilter}
+      GROUP BY e.invoice_date
+      `,
+      range.from,
+      range.to,
+      scopeParam
+    ),
   ]);
 
   const dates = enumerateCalendarDates(range.from, range.to);
   const salesMap = new Map(salesRows.map((r) => [r.date, r.amount]));
   const purchaseMap = new Map(purchaseRows.map((r) => [r.date, r.amount]));
   const consumptionMap = new Map(consumptionRows.map((r) => [r.date, r.amount]));
+  const cancelledConsumptionMap = new Map(cancelledConsumptionRows.map((r) => [r.date, r.amount]));
 
-  return buildDailySalesPurchaseConsumption(dates, salesMap, purchaseMap, consumptionMap);
+  return buildDailySalesPurchaseConsumption(
+    dates,
+    salesMap,
+    purchaseMap,
+    consumptionMap,
+    cancelledConsumptionMap
+  );
 }
 

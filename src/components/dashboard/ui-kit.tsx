@@ -187,7 +187,7 @@ export function MetricCard({
     >
       <div className="flex items-start justify-between gap-3">
         {/* Left Side: Label, Value, Delta */}
-        <div className="min-w-0 flex-1">
+        <div className="@container min-w-0 flex-1">
           <p
             className={cn(
               "text-xs font-medium tracking-wide uppercase",
@@ -199,7 +199,7 @@ export function MetricCard({
           >
             {label}
           </p>
-          <p className="num mt-2 text-2xl font-bold tracking-tight lg:text-[1.7rem]">{value}</p>
+          <p className="num mt-2 text-[clamp(1.05rem,19cqi,1.7rem)] font-bold tracking-tight">{value}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             {typeof delta === "number" ? (
               <DeltaBadge
@@ -227,7 +227,7 @@ export function MetricCard({
 
         {/* Right Side: Mini Chart (occupying approx 40-45% width) or Icon */}
         {rightSlot ? (
-          <div className="flex h-12 w-[42%] shrink-0 items-center justify-end self-center pl-2">
+          <div className="flex h-12 shrink-0 items-center justify-end self-center pl-2">
             {rightSlot}
           </div>
         ) : Icon ? (

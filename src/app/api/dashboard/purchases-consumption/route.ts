@@ -234,10 +234,10 @@ export async function GET(request: Request) {
            SELECT
              COALESCE(NULLIF(TRIM(department), ''), 'Unassigned') AS department,
              COUNT(*)::int AS invoices,
-             COUNT(*)::int AS active,
-             0::int AS cancelled,
+             COUNT(*) FILTER (WHERE raw_payload IS NULL OR raw_payload->>'action_status' IS NULL OR LOWER(raw_payload->>'action_status') <> 'cancelled')::int AS active,
+             COUNT(*) FILTER (WHERE raw_payload IS NOT NULL AND LOWER(raw_payload->>'action_status') = 'cancelled')::int AS cancelled,
              COALESCE(SUM(line_item_count), 0)::int AS "itemLines",
-             COALESCE(SUM(invoice_total), 0)::float AS "invoiceTotal",
+             COALESCE(SUM(invoice_total) FILTER (WHERE raw_payload IS NULL OR raw_payload->>'action_status' IS NULL OR LOWER(raw_payload->>'action_status') <> 'cancelled'), 0)::float AS "invoiceTotal",
              0::int AS "manualRecords",
              COUNT(*)::int AS "importedRecords"
            FROM petpooja_consumption_invoices

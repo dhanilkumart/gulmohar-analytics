@@ -97,6 +97,7 @@ export async function getPurchasesConsumptionOverview(
                 'imported'::text AS source
          FROM petpooja_consumption_invoices p
          WHERE p.outlet_id = $1::uuid AND p.invoice_date >= $2::date AND p.invoice_date < $3::date
+           AND (p.raw_payload IS NULL OR p.raw_payload->>'action_status' IS NULL OR LOWER(p.raw_payload->>'action_status') <> 'cancelled')
          UNION ALL
          SELECT d.id::text, 'uncategorized-consumption'::text AS "categoryId", d.transaction_date AS month, d.updated_at AS "updatedAt", COALESCE(d.amount, 0)::float AS amount, d.notes,
                 'Uncategorized (Consumption)'::text AS "categoryName", true AS "isActive",
@@ -144,6 +145,7 @@ export async function getPurchasesConsumptionOverview(
         `SELECT DATE_TRUNC('month', invoice_date)::date AS month, COALESCE(SUM(invoice_total), 0)::float AS amount
          FROM petpooja_consumption_invoices
          WHERE outlet_id = $1::uuid AND invoice_date IS NOT NULL
+           AND (raw_payload IS NULL OR raw_payload->>'action_status' IS NULL OR LOWER(raw_payload->>'action_status') <> 'cancelled')
          GROUP BY 1 ORDER BY 1 ASC`,
         outletId
       ),

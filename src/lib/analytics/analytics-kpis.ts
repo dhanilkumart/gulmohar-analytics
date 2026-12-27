@@ -218,6 +218,7 @@ export async function getAnalyticsKpiDashboardData(
          WHERE outlet_id = $1::uuid
            AND invoice_date >= $2::date
            AND invoice_date <= $3::date
+           AND (raw_payload IS NULL OR raw_payload->>'action_status' IS NULL OR LOWER(raw_payload->>'action_status') <> 'cancelled')
          UNION ALL
          SELECT COALESCE(SUM(amount), 0)::float AS total, COUNT(*)::int AS cnt
          FROM daily_consumption_entries
