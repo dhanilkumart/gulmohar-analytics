@@ -464,3 +464,106 @@ export async function getProfitabilityTrend(
     };
   });
 }
+
+export interface ComparativePlMonth {
+  monthKey: string;
+  monthLabel: string;
+  report: MonthlyPlReport;
+}
+
+const FULL_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export function formatFullMonthLabel(monthKey: string): string {
+  const [y, m] = monthKey.split("-").map(Number);
+  return `${FULL_MONTHS[(m || 1) - 1] ?? "Month"} ${y}`;
+}
+
+export function selectComparativeMonthKeys(
+  points: Array<Pick<ProfitabilityTrendPoint, "monthKey" | "netSales" | "hasConsumptionData" | "hasExpenseData">>,
+  range?: { from: string; to: string },
+  maxMonths = 4
+): string[] {
+  const fromMonthKey = range?.from ? range.from.slice(0, 7) : null;
+  const toMonthKey = range?.to ? range.to.slice(0, 7) : null;
+  return points
+    .filter((pt) => {
+      const hasData = pt.netSales > 0 || pt.hasConsumptionData || pt.hasExpenseData;
+      if (!hasData) return false;
+      if (fromMonthKey && pt.monthKey < fromMonthKey) return false;
+      if (toMonthKey && pt.monthKey > toMonthKey) return false;
+      return true;
+    })
+    .slice(-maxMonths)
+    .map((pt) => pt.monthKey);
+}
+
+export async function getComparativeMonthlyPlReport(
+  scope?: { outletId?: string | null; organizationId?: string | null },
+  maxMonths = 4
+): Promise<ComparativePlMonth[]> {
+  const outletId = scope?.outletId ?? null;
+  if (!outletId) return [];
+
+  const now = new Date();
+  const currentMonthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+
+  const monthRows = await prisma.$queryRawUnsafe<Array<{ monthKey: string }>>(
+    `SELECT DISTINCT month_key AS "monthKey" FROM (
+       SELECT to_char(order_date, 'YYYY-MM') AS month_key
+       FROM sales_orders
+       WHERE outlet_id = $1::uuid AND status = 'Success'
+       UNION
+       SELECT to_char(invoice_date, 'YYYY-MM') AS month_key
+       FROM petpooja_consumption_invoices
+       WHERE outlet_id = $1::uuid
+         AND (raw_payload IS NULL OR raw_payload->>'action_status' IS NULL OR LOWER(raw_payload->>'action_status') <> 'cancelled')
+       UNION
+       SELECT to_char(transaction_date, 'YYYY-MM') AS month_key
+       FROM daily_consumption_entries
+       WHERE outlet_id = $1::uuid
+       UNION
+       SELECT to_char(expense_date, 'YYYY-MM') AS month_key
+       FROM operating_expense_entries
+       WHERE outlet_id = $1::uuid
+     ) m
+     WHERE month_key IS NOT NULL AND month_key <= $2
+     ORDER BY month_key DESC
+     LIMIT $3`,
+    outletId,
+    currentMonthKey,
+    maxMonths
+  );
+
+  const latestKeys = monthRows.map((r) => r.monthKey).reverse();
+
+  const reports = await Promise.all(
+    latestKeys.map(async (monthKey) => {
+      const [y, m] = monthKey.split("-").map(Number);
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const from = `${monthKey}-01`;
+      const to = `${monthKey}-${String(lastDay).padStart(2, "0")}`;
+      const monthLabel = formatFullMonthLabel(monthKey);
+      const report = await getMonthlyPlReport({ from, to, label: monthLabel }, scope);
+      return {
+        monthKey,
+        monthLabel,
+        report,
+      };
+    })
+  );
+
+  return reports;
+}

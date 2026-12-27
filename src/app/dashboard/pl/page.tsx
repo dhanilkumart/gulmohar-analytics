@@ -1,10 +1,11 @@
 import { PageContainer } from "@/components/layout/page-container";
 import { PlSummaryCards } from "@/components/dashboard/pl-summary-cards";
 import { MonthlyPlStatement } from "@/components/dashboard/monthly-pl-statement";
+import { ComparativePlStatement } from "@/components/dashboard/comparative-pl-statement";
 import { Badge } from "@/components/ui/badge";
 import { getRestaurantContext } from "@/lib/context/restaurant-context";
 import { parseGlobalRangeParams, type RawSearchParams } from "@/lib/date-range-params";
-import { getMonthlyPlReport } from "@/lib/analytics/pl";
+import { getComparativeMonthlyPlReport, getMonthlyPlReport } from "@/lib/analytics/pl";
 
 export default async function PlPage({
   searchParams,
@@ -14,7 +15,10 @@ export default async function PlPage({
   const params = await searchParams;
   const { range } = parseGlobalRangeParams(params);
   const scope = await getRestaurantContext();
-  const plReport = await getMonthlyPlReport(range, scope);
+  const [plReport, comparativePl] = await Promise.all([
+    getMonthlyPlReport(range, scope),
+    getComparativeMonthlyPlReport(scope, 4),
+  ]);
 
   return (
     <PageContainer
@@ -42,7 +46,10 @@ export default async function PlPage({
         <PlSummaryCards data={plReport} />
       </section>
 
-      <MonthlyPlStatement data={plReport} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
+        <MonthlyPlStatement data={plReport} />
+        <ComparativePlStatement months={comparativePl} />
+      </div>
     </PageContainer>
   );
 }
