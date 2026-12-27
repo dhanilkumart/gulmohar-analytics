@@ -728,13 +728,12 @@ test("getPurchasesConsumptionOverview tags consumption source for all/imported/m
       },
     });
 
-    // 1. Zero manual entries -> manual filter returns [] while totalConsumption remains 1200
+    // 1. Zero manual entries -> totalConsumption remains 1200, consumptionEntryCount is 1
     const overviewNoManual = await getPurchasesConsumptionOverview(org.id, outlet.id, "2026-11");
     assert.equal(overviewNoManual.summary.totalConsumption, 1200);
-    assert.equal(overviewNoManual.consumptions.filter((c) => c.source === "manual").length, 0);
-    assert.equal(overviewNoManual.consumptions.filter((c) => c.source === "imported").length, 1);
+    assert.equal(overviewNoManual.summary.consumptionEntryCount, 1);
 
-    // 2. With manual entry -> all=2, imported=1, manual=1, total=1550
+    // 2. With manual entry -> total=1550, consumptionEntryCount=2
     await prisma.dailyConsumptionEntry.create({
       data: {
         outletId: outlet.id,
@@ -745,9 +744,7 @@ test("getPurchasesConsumptionOverview tags consumption source for all/imported/m
     });
     const overviewWithManual = await getPurchasesConsumptionOverview(org.id, outlet.id, "2026-11");
     assert.equal(overviewWithManual.summary.totalConsumption, 1550);
-    assert.equal(overviewWithManual.consumptions.length, 2);
-    assert.equal(overviewWithManual.consumptions.filter((c) => c.source === "imported").length, 1);
-    assert.equal(overviewWithManual.consumptions.filter((c) => c.source === "manual").length, 1);
+    assert.equal(overviewWithManual.summary.consumptionEntryCount, 2);
   } finally {
     await prisma.petpoojaConsumptionInvoice.deleteMany({ where: { organizationId: org.id } });
     await prisma.dailyConsumptionEntry.deleteMany({ where: { outletId: outlet.id } });

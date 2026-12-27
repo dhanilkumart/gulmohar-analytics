@@ -51,6 +51,7 @@ export function OperatingExpensesDashboard() {
   const [groupFilter, setGroupFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [data, setData] = useState<ExpensesPayload | null>(null);
+  const [activeTab, setActiveTab] = useState("entries");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -305,7 +306,7 @@ export function OperatingExpensesDashboard() {
       />
     </div>
 
-      <Tabs defaultValue="entries" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList>
           <TabsTrigger value="entries">Expense History</TabsTrigger>
           <TabsTrigger value="breakdown">Category Breakdown</TabsTrigger>

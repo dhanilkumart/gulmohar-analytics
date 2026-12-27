@@ -3,9 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
 import * as echarts from "echarts";
-import { Search } from "lucide-react";
+import { StandardDataTable, type StandardColumnDef } from "@/components/data-table";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -81,7 +80,7 @@ function TopSellingNightingaleCard({ items }: { items: ConsolidatedDishEntry[] }
   }, [items]);
 
   return (
-    <Card className="flex flex-col">
+    <Card className="flex flex-col gap-0">
       <CardHeader className="pb-2">
         <CardTitle className="text-base">Top Selling Items</CardTitle>
         <CardDescription>
@@ -114,91 +113,86 @@ function SearchableDishTableCard({
   emptyMessage: string;
   onSelectItem: (item: ConsolidatedDishEntry) => void;
 }) {
-  const [query, setQuery] = useState("");
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((i) => i.dishName.toLowerCase().includes(q));
-  }, [items, query]);
+  const columns = useMemo<StandardColumnDef<ConsolidatedDishEntry>[]>(
+    () => [
+      {
+        id: "sno",
+        header: "S.No",
+        align: "center",
+        sortable: false,
+        headerClassName: "px-2",
+        className: "w-[12%] px-2 font-normal text-muted-foreground",
+        cell: (item) => items.indexOf(item) + 1,
+      },
+      {
+        id: "dishName",
+        header: "Dish Name",
+        sortable: false,
+        headerClassName: "px-2",
+        className: "w-[46%] px-2 font-normal whitespace-normal break-words",
+        cell: (item) => (
+          <span className="block whitespace-normal break-words" title={item.dishName}>
+            {item.dishName}
+          </span>
+        ),
+      },
+      {
+        id: "dineInQty",
+        header: "Dine In",
+        align: "center",
+        sortable: false,
+        headerClassName: "px-1.5",
+        className: "w-[14%] px-1.5 font-normal",
+        cell: (item) => num(item.dineInQty),
+      },
+      {
+        id: "deliveryQty",
+        header: "Delivery",
+        align: "center",
+        sortable: false,
+        headerClassName: "px-1.5",
+        className: "w-[14%] px-1.5 font-normal",
+        cell: (item) => num(item.deliveryQty),
+      },
+      {
+        id: "takeawayQty",
+        header: "Takeaway",
+        align: "center",
+        sortable: false,
+        headerClassName: "px-1.5",
+        className: "w-[14%] px-1.5 font-normal",
+        cell: (item) => num(item.takeawayQty),
+      },
+    ],
+    [items]
+  );
 
   return (
-    <Card className="flex flex-col">
-      <CardHeader className="space-y-2 pb-2">
-        <div>
-          <CardTitle className="text-base">
-            {title} ({num(items.length)})
-          </CardTitle>
-          <CardDescription>{description}</CardDescription>
-        </div>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search dish name..."
-            className="h-9 pl-8 text-sm"
-          />
-        </div>
-      </CardHeader>
-      <CardContent className="flex-1">
-        {filtered.length === 0 ? (
-          <div className="flex h-[300px] items-center justify-center text-center text-sm text-muted-foreground">
-            {items.length === 0 ? emptyMessage : "No matching dishes found."}
-          </div>
-        ) : (
-          <div className="max-h-[300px] overflow-y-auto overflow-x-hidden">
-            <Table className="w-full table-fixed">
-              <TableHeader className="sticky top-0 z-10 bg-card">
-                <TableRow>
-                  <TableHead className="w-[12%] px-2 text-center text-xs">S.No</TableHead>
-                  <TableHead className="w-[46%] px-2 text-xs">Dish Name</TableHead>
-                  <TableHead className="w-[14%] px-1.5 text-center text-xs">Dine In</TableHead>
-                  <TableHead className="w-[14%] px-1.5 text-center text-xs">Delivery</TableHead>
-                  <TableHead className="w-[14%] px-1.5 text-center text-xs">Takeaway</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((item, idx) => (
-                  <TableRow
-                    key={item.dishName}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => onSelectItem(item)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onSelectItem(item);
-                      }
-                    }}
-                    className="cursor-pointer transition-colors hover:bg-[#f6fbff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <TableCell className="px-2 text-center text-xs tabular-nums text-muted-foreground">
-                      {idx + 1}
-                    </TableCell>
-                    <TableCell className="px-2 font-medium">
-                      <span className="block truncate" title={item.dishName}>
-                        {item.dishName}
-                      </span>
-                    </TableCell>
-                    <TableCell className="px-1.5 text-center text-xs tabular-nums">
-                      {num(item.dineInQty)}
-                    </TableCell>
-                    <TableCell className="px-1.5 text-center text-xs tabular-nums">
-                      {num(item.deliveryQty)}
-                    </TableCell>
-                    <TableCell className="px-1.5 text-center text-xs tabular-nums">
-                      {num(item.takeawayQty)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <StandardDataTable
+      title={`${title} (${num(items.length)})`}
+      description={description}
+      data={items}
+      columns={columns}
+      getRowId={(item) => item.dishName}
+      features={{
+        search: true,
+        dateRange: false,
+        filters: false,
+        sorting: false,
+        pagination: false,
+        stickyHeader: true,
+        stickyFooter: false,
+      }}
+      search={{
+        placeholder: "Search dish name...",
+        match: (item, q) => item.dishName.toLowerCase().includes(q),
+      }}
+      onRowClick={onSelectItem}
+      emptyTitle={items.length === 0 ? emptyMessage : "No matching dishes found."}
+      emptyDescription=""
+      maxHeight="420px"
+      className="h-full gap-0"
+    />
   );
 }
 

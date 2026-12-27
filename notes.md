@@ -1,0 +1,1 @@
+This is a good example of why testing only data ingestion is not enough. We must also test how imported data is classified, filtered and displayed throughout the application.

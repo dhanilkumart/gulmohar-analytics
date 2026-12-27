@@ -84,6 +84,7 @@
 }
 
 :root {
+  --table-body-font-size: 13px;
   --background: #f5f4fc;
   --foreground: oklch(0.22 0.02 160);
   --card: oklch(1 0 0);

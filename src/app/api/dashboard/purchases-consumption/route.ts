@@ -576,10 +576,6 @@ export async function GET(request: Request) {
       })),
       dailyConsumption,
       ...data,
-      consumptions:
-        consumptionSource === "imported" || consumptionSource === "manual"
-          ? data.consumptions.filter((c) => c.source === consumptionSource)
-          : data.consumptions,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load purchases & consumption.";

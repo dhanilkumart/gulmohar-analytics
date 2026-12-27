@@ -196,18 +196,6 @@ export async function getPurchasesConsumptionOverview(
       updatedBy: p.updatedBy?.displayName ?? p.recordedBy?.displayName ?? p.recordedBy?.username ?? "System",
       updatedAt: p.updatedAt.toISOString(),
     })),
-    consumptions: monthConsumptions.map((c) => ({
-      id: c.id,
-      categoryId: c.categoryId,
-      categoryName: c.category.name,
-      categoryActive: c.category.isActive,
-      month: c.month.toISOString().slice(0, 7),
-      amount: Number(c.amount),
-      notes: c.notes,
-      updatedBy: c.updatedBy?.displayName ?? c.recordedBy?.displayName ?? c.recordedBy?.username ?? "System",
-      updatedAt: c.updatedAt.toISOString(),
-      source: c.source,
-    })),
     trends: [...trendMap.values()].sort((a, b) => a.month.localeCompare(b.month)),
   };
 }

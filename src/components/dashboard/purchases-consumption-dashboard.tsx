@@ -13,6 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FormDialog, FormField } from "@/components/ui/form-kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
+import { StandardDataTable, type StandardColumnDef } from "@/components/data-table";
+import { GasPurchaseCard } from "./gas-purchase-card";
 import { inr } from "@/lib/format";
 
 interface CategoryRow {
@@ -129,7 +131,6 @@ interface OverviewPayload {
   petpoojaPurchases?: PetpoojaPurchaseRow[];
   consumptionInvoices?: ConsumptionInvoiceRow[];
   purchases: MonthlyEntryRow[];
-  consumptions: MonthlyEntryRow[];
   trends: Array<{ month: string; purchases: number; consumption: number }>;
 }
 
@@ -172,6 +173,7 @@ export function PurchasesConsumptionDashboard() {
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [data, setData] = useState<OverviewPayload | null>(null);
+  const [activeTab, setActiveTab] = useState("purchases");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -267,10 +269,6 @@ export function PurchasesConsumptionDashboard() {
   const activeCategories = useMemo(() => (data?.categories ?? []).filter((c) => c.isActive), [data]);
   const filteredPurchases = useMemo(
     () => (data?.purchases ?? []).filter((p) => categoryFilter === "all" || p.categoryId === categoryFilter),
-    [data, categoryFilter]
-  );
-  const filteredConsumptions = useMemo(
-    () => (data?.consumptions ?? []).filter((c) => categoryFilter === "all" || c.categoryId === categoryFilter),
     [data, categoryFilter]
   );
 
@@ -541,7 +539,7 @@ export function PurchasesConsumptionDashboard() {
       </FormDialog>
     </div>
 
-      <Tabs defaultValue="purchases" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList>
           <TabsTrigger value="purchases">Purchases</TabsTrigger>
           <TabsTrigger value="consumption">Consumption</TabsTrigger>
@@ -550,445 +548,189 @@ export function PurchasesConsumptionDashboard() {
         </TabsList>
 
         <TabsContent value="purchases">
-          <Card className="mb-4">
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle>Purchase Summary</CardTitle>
-                <CardDescription>
-                  Supplier-wise purchase summary for the selected date range. Click a supplier to view invoices.
-                </CardDescription>
-                <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setEntryForm({
-                      supplierName: data?.supplierOptions?.[0] ?? "",
-                      customSupplier: "",
-                      department: "",
-                      customDepartment: "",
-                      itemName: "",
-                      transactionDate: new Date().toISOString().slice(0, 10),
-                      amount: "",
-                      notes: "",
-                    });
-                    setEntryDialog({ open: true, kind: "purchase", editing: null });
-                  }}
-                >
-                  Add Purchase
-                </Button>
-                {false && (<>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={syncTarget !== null}
-                  onClick={async () => {
-                    setSyncTarget("purchases");
-                    setSyncNotice(null);
-                    try {
-                      const res = await fetch("/api/dashboard/petpooja-inventory/sync", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ target: "purchases", fromDate: "01-11-2026" }),
-                      });
-                      const json = await res.json();
-                      if (!res.ok) throw new Error(json.error || "Purchase sync failed");
-                      const r = json.results?.[0];
-                      setSyncNotice(
-                        `Purchases synced (${json.fromDate} to ${json.toDate}): ${r?.recordsFetched ?? 0} fetched, ${r?.upsertedCount ?? 0} saved.`
-                      );
-                      toast.success("Purchases synced successfully");
-                      await loadData();
-                    } catch (e) {
-                      toast.error(e instanceof Error ? e.message : "Purchase sync failed");
-                    } finally {
-                      setSyncTarget(null);
-                    }
-                  }}
-                >
-                  {syncTarget === "purchases" ? "Syncing Purchases..." : "Sync Purchases"}
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={syncTarget !== null}
-                  onClick={async () => {
-                    setSyncTarget("both");
-                    setSyncNotice(null);
-                    try {
-                      const res = await fetch("/api/dashboard/petpooja-inventory/sync", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ target: "both", fromDate: "01-11-2026" }),
-                      });
-                      const json = await res.json();
-                      if (!res.ok) throw new Error(json.error || "Sync failed");
-                      const summary = (json.results ?? [])
-                        .map((r: { set: string; recordsFetched: number; upsertedCount: number }) => `${r.set}: ${r.upsertedCount}/${r.recordsFetched}`)
-                        .join(", ");
-                      setSyncNotice(`Synced (${json.fromDate} to ${json.toDate}): ${summary}`);
-                      if (json.errors?.length) {
-                        toast.warning(`Partial sync: ${json.errors.map((e: { message: string }) => e.message).join("; ")}`);
-                      } else {
-                        toast.success("Purchases & Consumption Invoices synced");
-                      }
-                      await loadData();
-                    } catch (e) {
-                      toast.error(e instanceof Error ? e.message : "Sync failed");
-                    } finally {
-                      setSyncTarget(null);
-                    }
-                  }}
-                >
-                  {syncTarget === "both" ? "Syncing Both..." : "Sync Both"}
-                </Button>
-                </>)}
-                <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  placeholder="Search supplier..."
-                  value={purchaseSearch}
-                  onChange={(e) => {
-                    setPurchaseSearch(e.target.value);
-                    setPurchasePage(1);
-                  }}
-                  className="max-w-xs"
-                />
-                <Select
-                  value={purchaseSource}
-                  onValueChange={(v) => {
-                    setPurchaseSource(v as "all" | "imported" | "manual");
-                    setPurchasePage(1);
-                  }}
-                >
-                  <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Sources</SelectItem>
-                    <SelectItem value="imported">Imported</SelectItem>
-                    <SelectItem value="manual">Manual Entry</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-              {syncNotice ? (
-                <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-                  {syncNotice}
-                  <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-              ) : null}
-              {(data?.purchaseSummary?.length ?? 0) === 0 ? (
-                <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                  No purchase records found for this date range.
-                  <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-              ) : (
-                <>
-                  <div className="max-h-[420px] overflow-y-auto">
-                    <Table>
-                      <TableHeader className="sticky top-0 z-10 bg-card">
-                        <TableRow>
-                        <TableHead>Supplier Name</TableHead>
-                        <TableHead className="text-right">Purchase Records</TableHead>
-                        <TableHead className="text-right">Total Purchase Value</TableHead>
-                        <TableHead className="text-right">Active Records</TableHead>
-                        <TableHead className="text-right">Cancelled Records</TableHead>
-                        <TableHead className="text-right">Action</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(data?.purchaseSummary ?? []).map((row) => (
-                        <TableRow
-                          key={row.supplierName}
-                          role="button"
-                          tabIndex={0}
-                          onClick={async () => {
-                            setSelectedSupplier(row.supplierName);
-                            setSupplierLoading(true);
-                            try {
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-10 items-stretch">
+            <div className="lg:col-span-6 min-w-0">
+              <StandardDataTable
+                title="Purchase Summary"
+                description="Supplier-wise purchase summary for the selected date range. Click a supplier to view invoices."
+                data={data?.purchaseSummary ?? []}
+                getRowId={(row) => row.supplierName}
+                columns={[
+                  {
+                    id: "supplierName",
+                    header: "Supplier Name",
+                    sortable: false,
+                    className: "font-normal",
+                    cell: (row) => row.supplierName,
+                  },
+                  {
+                    id: "purchaseRecords",
+                    header: "Purchase Records",
+                    align: "right",
+                    sortable: false,
+                    className: "font-normal",
+                    cell: (row) => row.purchaseRecords,
+                  },
+                  {
+                    id: "totalPurchaseValue",
+                    header: "Total Purchase Value",
+                    align: "right",
+                    sortable: false,
+                    className: "font-normal",
+                    cell: (row) => inr(row.totalPurchaseValue),
+                  },
+                  {
+                    id: "activeRecords",
+                    header: "Active Records",
+                    align: "right",
+                    sortable: false,
+                    className: "font-normal",
+                    cell: (row) => row.activeRecords,
+                  },
+                  {
+                    id: "cancelledRecords",
+                    header: "Cancelled Records",
+                    align: "right",
+                    sortable: false,
+                    className: "font-normal",
+                    cell: (row) => row.cancelledRecords,
+                  },
+                  {
+                    id: "action",
+                    header: "Action",
+                    align: "right",
+                    sortable: false,
+                    cell: (row) => (
+                      <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        {(row.manualRecords ?? 0) > 0 ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Delete manual purchase for ${row.supplierName}`}
+                            title="View & delete manual entry"
+                            onClick={async (e) => {
+                              e.stopPropagation();
                               const res = await fetch(
                                 `/api/dashboard/purchases-consumption?month=${encodeURIComponent(month)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&supplier=${encodeURIComponent(row.supplierName)}`
                               );
                               const json = await res.json();
-                              setSupplierInvoices(json.supplierInvoices ?? []);
-                            } finally {
-                              setSupplierLoading(false);
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              (e.currentTarget as HTMLTableRowElement).click();
-                            }
-                          }}
-                          className="cursor-pointer transition-colors hover:bg-[#f6fbff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <TableCell className="font-medium">{row.supplierName}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.purchaseRecords}</TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums">{inr(row.totalPurchaseValue)}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.activeRecords}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.cancelledRecords}</TableCell>
-                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                            {(row.manualRecords ?? 0) > 0 ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Delete manual purchase for ${row.supplierName}`}
-                                title="View & delete manual entry"
-                                onClick={async (e) => {
-                                  e.stopPropagation();
-                                  const res = await fetch(
-                                    `/api/dashboard/purchases-consumption?month=${encodeURIComponent(month)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&supplier=${encodeURIComponent(row.supplierName)}`
-                                  );
-                                  const json = await res.json();
-                                  const manual = (json.supplierInvoices ?? []).find(
-                                    (inv: { source?: string; id: string }) => inv.source === "manual"
-                                  );
-                                  if (manual) {
-                                    setManualDeleteConfirm({
-                                      kind: "purchase",
-                                      id: manual.id,
-                                      label: row.supplierName,
-                                      date: manual.invoiceDate ?? "",
-                                      amount: manual.total ?? 0,
-                                    });
-                                  } else {
-                                    toast.error("No deletable manual purchase entry found.");
-                                  }
-                                }}
-                                className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                    <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-                  <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-card pt-3 text-xs text-muted-foreground">
-                    <span>
-                      Total suppliers: {data?.purchaseSummaryPagination?.totalCount ?? data?.purchaseSummary?.length ?? 0}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={purchasePage <= 1}
-                        onClick={() => setPurchasePage((p) => Math.max(1, p - 1))}
-                      >
-                        Previous
-                      </Button>
-                      <span>
-                        Page {data?.purchaseSummaryPagination?.page ?? purchasePage} of {data?.purchaseSummaryPagination?.totalPages ?? 1}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={purchasePage >= (data?.purchaseSummaryPagination?.totalPages ?? 1)}
-                        onClick={() => setPurchasePage((p) => p + 1)}
-                      >
-                        Next
-                      </Button>
-                      <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-                    <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
+                              const manual = (json.supplierInvoices ?? []).find(
+                                (inv: { source?: string; id: string }) => inv.source === "manual"
+                              );
+                              if (manual) {
+                                setManualDeleteConfirm({
+                                  kind: "purchase",
+                                  id: manual.id,
+                                  label: row.supplierName,
+                                  date: manual.invoiceDate ?? "",
+                                  amount: manual.total ?? 0,
+                                });
+                              } else {
+                                toast.error("No deletable manual purchase entry found.");
+                              }
+                            }}
+                            className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </div>
+                    ),
+                  },
+                ] satisfies StandardColumnDef<NonNullable<NonNullable<typeof data>["purchaseSummary"]>[number]>[]}
+                features={{
+                  search: true,
+                  dateRange: false,
+                  filters: true,
+                  sorting: false,
+                  pagination: true,
+                  stickyHeader: true,
+                  stickyFooter: true,
+                }}
+                search={{
+                  placeholder: "Search supplier...",
+                  value: purchaseSearch,
+                  onChange: (v) => {
+                    setPurchaseSearch(v);
+                    setPurchasePage(1);
+                  },
+                }}
+                filters={[
+                  {
+                    id: "purchaseSource",
+                    label: "Source",
+                    value: purchaseSource,
+                    options: [
+                      { label: "All", value: "all" },
+                      { label: "Imported", value: "imported" },
+                      { label: "Manual", value: "manual" },
+                    ],
+                    onChange: (v) => {
+                      setPurchaseSource(v as "all" | "imported" | "manual");
+                      setPurchasePage(1);
+                    },
+                  },
+                ]}
+                actions={[
+                  {
+                    id: "add-purchase",
+                    label: "Add Purchase",
+                    variant: "default",
+                    onClick: () => {
+                      setEntryForm({
+                        categoryId: activeCategories[0]?.id ?? "",
+                        transactionDate: new Date().toISOString().slice(0, 10),
+                        amount: "",
+                        notes: "",
+                      });
+                      setEntryDialog({ open: true, kind: "purchase", editing: null });
+                    },
+                  },
+                ]}
+                pagination={{
+                  mode: "server",
+                  pageSize: 50,
+                  page: purchasePage,
+                  totalCount: data?.purchasePagination?.totalCount ?? 0,
+                  onPageChange: setPurchasePage,
+                }}
+                onRowClick={async (row) => {
+                  setSelectedSupplier(row.supplierName);
+                  setSupplierLoading(true);
+                  try {
+                    const res = await fetch(
+                      `/api/dashboard/purchases-consumption?month=${encodeURIComponent(month)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&supplier=${encodeURIComponent(row.supplierName)}`
+                    );
+                    const json = await res.json();
+                    setSupplierInvoices(json.supplierInvoices ?? []);
+                  } finally {
+                    setSupplierLoading(false);
+                  }
+                }}
+                footer={
+                  data && (data.purchaseSummary?.length ?? 0) > 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={2}>Total</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">
+                        {inr(data.summary.totalPurchases)}
+                      </TableCell>
+                      <TableCell colSpan={3} />
+                    </TableRow>
+                  ) : null
+                }
+                loading={loading}
+                emptyTitle="No purchase records found for this date range."
+                emptyDescription="Try adjusting your search or source filter."
+                maxHeight="420px"
+                className="h-full gap-0"
+              />
+            </div>
+            <div className="lg:col-span-4 min-w-0">
+              <GasPurchaseCard />
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="consumption">
@@ -1371,94 +1113,6 @@ export function PurchasesConsumptionDashboard() {
     </div>
                 </>
               )}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-4">
-              <div>
-                <CardTitle>Monthly Consumption ({data.month})</CardTitle>
-                <CardDescription>Recorded directly as monetary amounts per category.</CardDescription>
-                <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-              <Button
-                onClick={() => {
-                  setEntryForm({ categoryId: activeCategories[0]?.id ?? "", transactionDate: new Date().toISOString().slice(0, 10), amount: "", notes: "" });
-                  setEntryDialog({ open: true, kind: "consumption", editing: null });
-                }}
-              >
-                Add Consumption
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Notes</TableHead>
-                    <TableHead>Updated By</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredConsumptions.map((c) => (
-                    <TableRow key={c.id}>
-                      <TableCell>{c.month.slice(0, 10)}</TableCell>
-                      <TableCell className="font-medium">{c.categoryName}</TableCell>
-                      <TableCell>₹{c.amount.toFixed(2)}</TableCell>
-                      <TableCell>{c.notes ?? "—"}</TableCell>
-                      <TableCell>{c.updatedBy}</TableCell>
-                      <TableCell className="text-right space-x-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setEntryForm({ categoryId: c.categoryId, transactionDate: c.month.slice(0, 10), amount: String(c.amount), notes: c.notes ?? "" });
-                            setEntryDialog({ open: true, kind: "consumption", editing: c });
-                          }}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={saving}
-                          onClick={() => void deleteEntry("consumption", c.id)}
-                        >
-                          Delete
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {filteredConsumptions.length === 0 && (
-                    <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-6">No consumption entries for {data.month}.</TableCell></TableRow>
-                  )}
-                </TableBody>
-              </Table>
             </CardContent>
           </Card>
         </TabsContent>

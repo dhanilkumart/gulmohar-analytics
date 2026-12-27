@@ -75,6 +75,7 @@ interface MenuCostPayload {
 
 export function MenuCostDashboard() {
   const [data, setData] = useState<MenuCostPayload | null>(null);
+  const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -213,7 +214,7 @@ export function MenuCostDashboard() {
 
   return (
     <div className="space-y-6">
-      <Tabs defaultValue="overview" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="menu-items">Menu Items</TabsTrigger>

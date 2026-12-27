@@ -103,3 +103,25 @@ All informational and financial detail drawers use `DetailDrawer`, `DetailDrawer
 - **Width:** `w-full sm:w-[500px] sm:max-w-[500px]` (500px on desktop, full viewport width on mobile).
 - **Header:** Sticky header (`border-b border-border/70 px-6 py-5`) with `20px` semibold title, muted description, and a visible right-aligned circular `Close` button (`X` icon).
 - **Body:** Vertically scrollable (`flex-1 space-y-5 overflow-y-auto px-6 py-5 text-[13px]`), using `DetailDrawerSummary` (`bg-muted/30`) for primary values and `DetailDrawerSection` (`border-t border-border/60 pt-4`) for structured explanations.
+
+
+---
+
+## StandardDataTable (`src/components/data-table/`)
+
+`StandardDataTable` is the standardized, reusable table component system for new and migrated tables, complementing the legacy `DataTable` (`src/components/dashboard/data-table.tsx`) without modifying it.
+
+- **Exports (`src/components/data-table/index.ts`):** `StandardDataTable`, `StandardDataTableToolbar`, `StandardDataTablePagination`, `StandardDataTableFooter`, and TypeScript types (`StandardColumnDef`, `StandardFilterConfig`, `StandardDateRangeConfig`, `StandardPaginationConfig`, `StandardDataTableProps`).
+- **Toolbar:** Optional title/description, debounced search, multiple dropdown filters, independent `Calendar` date-range picker dialog, and custom action buttons.
+- **Sticky Header & Footer:** Uses `sticky top-0 z-10 bg-card` for headers and `sticky bottom-0 z-10 bg-card` for footers (supporting `footerCell` or custom `footer` `ReactNode` for server-aggregated totals), with `hover:bg-[#f6fbff]` row hover and contained horizontal/vertical scrolling (`maxHeight`).
+- **Modes:** Supports both `"client"` and `"server"` pagination/sorting/filtering, resetting to page 1 on filter/search/date-range changes and preserving filters/sorting across page navigation.
+- **States:** Built-in `Skeleton` loading rows, `EmptyState`, and `ErrorState` with `onRetry`.
+
+---
+
+## DateRangePickerDialog (`src/components/ui/date-range-picker.tsx`)
+
+`DateRangePickerDialog` is the shared UI primitive for date-range selection across the dashboard header (`DateRangeControl`) and `StandardDataTableToolbar` (e.g., Gas Purchase).
+
+- **Features:** Preset sidebar (`Today`, `Yesterday`, `Last 7 Days`, `Last 30 Days`, `This Month`, `Last Month`, `Custom Range`), 2-month `Calendar`, Start/End indicators, selected range summary, and `Cancel` / `Apply Range` (plus optional `Clear`) actions.
+- **Variants:** `triggerVariant="default"` for the dashboard header, `triggerVariant="compact"` for table toolbars.
