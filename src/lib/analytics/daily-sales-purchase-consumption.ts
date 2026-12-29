@@ -288,7 +288,7 @@ export async function getDailySalesPurchaseConsumption(
       `
       SELECT
         e.invoice_date::text AS date,
-        COALESCE(SUM(ci.amount), 0)::float AS amount
+        COALESCE(SUM(ci.amount + COALESCE(ci.tax1_amount, 0) + COALESCE(ci.tax2_amount, 0) + COALESCE(ci.tax3_amount, 0) + COALESCE(ci.tax4_amount, 0)), 0)::float AS amount
       FROM petpooja_consumption_items ci
       JOIN petpooja_consumption_invoices e ON e.id = ci.consumption_invoice_id
       JOIN outlets o ON o.id = e.outlet_id
@@ -308,7 +308,7 @@ export async function getDailySalesPurchaseConsumption(
       `
       SELECT
         e.invoice_date::text AS date,
-        COALESCE(SUM(ci.amount), 0)::float AS amount
+        COALESCE(SUM(ci.amount + COALESCE(ci.tax1_amount, 0) + COALESCE(ci.tax2_amount, 0) + COALESCE(ci.tax3_amount, 0) + COALESCE(ci.tax4_amount, 0)), 0)::float AS amount
       FROM petpooja_consumption_items ci
       JOIN petpooja_consumption_invoices e ON e.id = ci.consumption_invoice_id
       JOIN outlets o ON o.id = e.outlet_id

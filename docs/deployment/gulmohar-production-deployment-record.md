@@ -1,6 +1,6 @@
 # Gulmohar Analytics — Production Deployment Record
 
-_Last updated: 13 December 2026_
+_Last updated: 29 December 2026_
 
 This document records the production VPS configuration, deployment paths, database setup, external worker configuration, and recovery information established during the fresh deployment.
 
@@ -21,7 +21,7 @@ This document records the production VPS configuration, deployment paths, databa
 | Public URL | `https://gulmohar.macific.com` |
 | Reverse proxy | Host Nginx |
 | App container | `gulmohar-analytics` |
-| App binding | `127.0.0.1:8100` → container port `8100` |
+| App binding | `127.0.0.1:8100` → container port `3000` (verified 29 Dec 2026) |
 
 ## 2. PostgreSQL infrastructure
 
@@ -70,7 +70,7 @@ docker compose \
   petpooja-sync --daily
 ```
 
-The timer was inactive during the database rebuild. Re-enable it only after the application, master data, worker image, and database synchronization behavior have been verified.
+**Latest verification (29 December 2026):** `gulmohar-petpooja-sync.timer` is `enabled` and `active`. This confirms systemd has the timer enabled and currently active. The established daily schedule remains 23:00 Asia/Kolkata. Do not manually run the oneshot service as a substitute for timer verification.
 
 Useful inspection commands:
 
@@ -80,7 +80,7 @@ systemctl status gulmohar-petpooja-sync.service
 systemctl list-timers --all | grep gulmohar
 ```
 
-When the worker and database are ready, enable the schedule with:
+The following is the enable command for a future recovery only; the timer is already enabled as of 29 December 2026:
 
 ```bash
 sudo systemctl enable --now gulmohar-petpooja-sync.timer
@@ -275,3 +275,31 @@ Restrict `.env` permissions. The application environment file was set to owner-o
 ---
 
 **Maintenance note:** Update this document whenever the VPS address, repository branch/commit, service names, ports, database details, external configuration paths, or worker schedule changes. Never add secret values.
+
+
+## 12. Latest production release — 29 December 2026
+
+| Item | Result |
+|---|---|
+| Previous commit | `76aeb22` |
+| Deployed commit | `c986cff` |
+| Branch | `main` |
+| App container | `gulmohar-analytics` |
+| Host-to-container port | `127.0.0.1:8100` → `3000` |
+| Docker image build | Successful |
+| Next.js runtime | 16.3.4, started without errors |
+| Local endpoint | HTTP 307 redirect to `/login` |
+| Public HTTPS endpoint | HTTP 307 redirect to `/login` |
+| Image ID | Not recorded in the available deployment evidence |
+| New migration files in release | None between the two commits |
+| Current production migration status | Not freshly verified; prior pending migration list must not be assumed resolved |
+
+The HTTP redirects verify endpoint response only. Browser login and changed business workflows have not yet been confirmed.
+
+### Production data backfill snapshot
+
+As of 29 December, sales orders: 16,294 (latest 28 Dec); purchase invoices: 814 (latest 28 Dec); consumption invoices: 1,397 (latest 28 Dec). The 27–28 Dec sales backfill processed 1,142 orders with zero failed orders; purchase and consumption upserts were 26 and 30 respectively. Sales state still reported `recovery_required` for older pending dates, and 70 unmapped sales items require review. Do not mark the sales recovery as fully reconciled.
+
+### Backup record limitation
+
+The previously documented 27 December pre-deployment backup remains a historical backup. No exact 29 December post-deployment backup path or checksum result is recorded here.

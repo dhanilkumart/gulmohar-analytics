@@ -161,19 +161,10 @@ export function DailySalesPurchaseConsumptionSection({
                     </span>
                   </TableHead>
                   <TableHead colSpan={2} className="h-7 py-1 text-center whitespace-nowrap border-l border-border/70 shadow-[inset_0_-1px_0_0_var(--border)]">
-                    Cancelled Consumption
-                  </TableHead>
-                  <TableHead colSpan={2} className="h-7 py-1 text-center whitespace-nowrap border-l border-border/70 shadow-[inset_0_-1px_0_0_var(--border)]">
                     Cons. %
                   </TableHead>
                 </TableRow>
                 <TableRow>
-                  <TableHead className="h-7 py-1 text-center text-xs font-medium text-muted-foreground whitespace-nowrap border-l border-border/70">
-                    Store
-                  </TableHead>
-                  <TableHead className="h-7 py-1 text-center text-xs font-medium text-muted-foreground whitespace-nowrap">
-                    Gas/Fuel
-                  </TableHead>
                   <TableHead className="h-7 py-1 text-center text-xs font-medium text-muted-foreground whitespace-nowrap border-l border-border/70">
                     Store
                   </TableHead>
@@ -192,7 +183,7 @@ export function DailySalesPurchaseConsumptionSection({
               <TableBody>
                 {data.rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="p-6">
+                    <TableCell colSpan={7} className="p-6">
                       <EmptyState title="No dates in selected range." message="" />
                     </TableCell>
                   </TableRow>
@@ -213,12 +204,6 @@ export function DailySalesPurchaseConsumptionSection({
                       </TableCell>
                       <TableCell className="text-right font-normal whitespace-nowrap tabular-nums">
                         {row.gasConsumption !== null ? inr(row.gasConsumption) : "—"}
-                      </TableCell>
-                      <TableCell className="text-right font-normal whitespace-nowrap tabular-nums">
-                        {row.cancelledStoreConsumption > 0 ? inr(row.cancelledStoreConsumption) : "—"}
-                      </TableCell>
-                      <TableCell className="text-right font-normal whitespace-nowrap tabular-nums">
-                        {row.cancelledGasConsumption > 0 ? inr(row.cancelledGasConsumption) : "—"}
                       </TableCell>
                       <TableCell className="text-right font-normal whitespace-nowrap tabular-nums">
                         {row.storePct !== null ? pct(row.storePct) : "—"}
@@ -248,16 +233,6 @@ export function DailySalesPurchaseConsumptionSection({
                       {data.totals.gasConsumption !== null ? inr(data.totals.gasConsumption) : "—"}
                     </TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">
-                      {data.totals.cancelledStoreConsumption > 0
-                        ? inr(data.totals.cancelledStoreConsumption)
-                        : "—"}
-                    </TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums">
-                      {data.totals.cancelledGasConsumption > 0
-                        ? inr(data.totals.cancelledGasConsumption)
-                        : "—"}
-                    </TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums">
                       {data.totals.storePct !== null ? pct(data.totals.storePct) : "—"}
                     </TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">
@@ -281,21 +256,21 @@ export function DailySalesPurchaseConsumptionSection({
           <div className="space-y-1">
             <h4 className="font-semibold text-foreground">What is Store Consumption?</h4>
             <p className="text-muted-foreground">
-              The value of restaurant items and materials consumed, excluding Gas and Fuel. It includes applicable daily consumption entries.
+              Total Consumption minus tax-inclusive Gas/Fuel Consumption, including applicable daily consumption entries. Separating Gas/Fuel with its GST ensures Gas/Fuel tax is not absorbed into Store Consumption.
             </p>
           </div>
 
           <div className="space-y-1">
             <h4 className="font-semibold text-foreground">What is Gas/Fuel Consumption?</h4>
             <p className="text-muted-foreground">
-              The value of Gas Cylinder 35 Kg, Gas Cylinder 19 Kg, and Fuel recorded in Petpooja Consumption Invoices.
+              The tax-inclusive value of Gas Cylinder 35 Kg, Gas Cylinder 19 Kg, and Fuel recorded in active Petpooja Consumption Invoices. Since item amounts are tax-exclusive, their separate GST/tax amounts are added.
             </p>
           </div>
 
           <div className="space-y-1">
             <h4 className="font-semibold text-foreground">How do we calculate Total Consumption?</h4>
             <p className="text-muted-foreground">
-              We separate consumption into Store and Gas/Fuel. Adding both gives the total consumption for the selected reporting period.
+              Total Consumption equals the sum of active consumption invoice totals (tax-inclusive) plus applicable daily consumption entries, which reconciles with Store + Gas/Fuel.
             </p>
           </div>
 
@@ -406,22 +381,10 @@ export function DailySalesPurchaseConsumptionSection({
                         colSpan={2}
                         className="h-7 py-1 text-center whitespace-nowrap border-l border-border/70 shadow-[inset_0_-1px_0_0_var(--border)]"
                       >
-                        Cancelled Consumption
-                      </TableHead>
-                      <TableHead
-                        colSpan={2}
-                        className="h-7 py-1 text-center whitespace-nowrap border-l border-border/70 shadow-[inset_0_-1px_0_0_var(--border)]"
-                      >
                         Cons. %
                       </TableHead>
                     </TableRow>
                     <TableRow>
-                      <TableHead className="h-7 py-1 text-center text-xs font-medium text-muted-foreground whitespace-nowrap border-l border-border/70">
-                        Store
-                      </TableHead>
-                      <TableHead className="h-7 py-1 text-center text-xs font-medium text-muted-foreground whitespace-nowrap">
-                        Gas/Fuel
-                      </TableHead>
                       <TableHead className="h-7 py-1 text-center text-xs font-medium text-muted-foreground whitespace-nowrap border-l border-border/70">
                         Store
                       </TableHead>
@@ -459,12 +422,6 @@ export function DailySalesPurchaseConsumptionSection({
                           {inr(m.gasConsumption)}
                         </TableCell>
                         <TableCell className="text-right font-normal whitespace-nowrap tabular-nums">
-                          {m.cancelledStoreConsumption > 0 ? inr(m.cancelledStoreConsumption) : "—"}
-                        </TableCell>
-                        <TableCell className="text-right font-normal whitespace-nowrap tabular-nums">
-                          {m.cancelledGasConsumption > 0 ? inr(m.cancelledGasConsumption) : "—"}
-                        </TableCell>
-                        <TableCell className="text-right font-normal whitespace-nowrap tabular-nums">
                           {m.storePct !== null ? pct(m.storePct) : "—"}
                         </TableCell>
                         <TableCell className="text-right font-normal whitespace-nowrap tabular-nums">
@@ -488,16 +445,6 @@ export function DailySalesPurchaseConsumptionSection({
                         </TableCell>
                         <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
                           {inr(monthTotals.gasConsumption)}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
-                          {monthTotals.cancelledStoreConsumption > 0
-                            ? inr(monthTotals.cancelledStoreConsumption)
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
-                          {monthTotals.cancelledGasConsumption > 0
-                            ? inr(monthTotals.cancelledGasConsumption)
-                            : "—"}
                         </TableCell>
                         <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
                           {monthTotals.storePct !== null ? pct(monthTotals.storePct) : "—"}

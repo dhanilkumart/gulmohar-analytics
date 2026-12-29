@@ -1,12 +1,10 @@
 # Gulmohar Insights --- Production Deployment Handover
 
-**Document date:** 27 December 2026\
-**Release:** `e817f0d8258ff07e432716e6b1540810ca11620c`\
+**Document date:** 29 December 2026\
+**Latest production release:** `c986cff` (from `76aeb22`)\
 **Branch:** `main`\
 **Production host:** `srv2135500` (`189.72.146.40`)\
-**Deployment status:** Release checked out on VPS; fresh pre-deployment
-backup verified. New image not built/deployed, migrations not applied,
-application not restarted, production backfill not run.
+**Deployment status:** 29 December application release deployed; local and public HTTP endpoints returned the expected unauthenticated `/login` redirect. Production backfill ran for the requested dates; older sales recovery items remain outstanding. Current migration status and browser login remain unverified.
 
 ## 1. Purpose and operating rules
 
@@ -434,16 +432,16 @@ failure.
 
 ### Deployment and post-deployment
 
--   [ ] New release image built and verified.
+-   [x] New release image built and verified.
 -   [ ] Production migrations applied.
 -   [ ] Migration history and schema verified.
--   [ ] Only Gulmohar app service deployed.
--   [ ] App health and logs verified.
+-   [x] Only Gulmohar app service deployed.
+-   [x] App startup and HTTP endpoints verified (login/business smoke tests remain pending).
 -   [ ] Login and role permissions verified.
 -   [ ] Superuser and ADMIN restrictions verified.
 -   [ ] Existing dashboards/reports verified.
--   [ ] Petpooja worker/timer verified.
--   [ ] Production backfill completed and reconciled.
+-   [x] Petpooja timer verified enabled and active.
+-   [ ] Requested production backfill dates processed; older sales recovery state remains unresolved.
 -   [ ] Post-deployment integrity checks passed.
 -   [ ] Post-deployment backup created and checksummed.
 
@@ -473,17 +471,85 @@ failure.
   Purchase/Consumption plan           `docs/purchase-consumption-restructure/purchase-consumption-restructure-plan.md`
   ----------------------------------------------------------------------------------------------------------------------
 
-## 13. Handover summary
+## 13. Latest production handover — 29 December 2026
 
-The release commit is checked out on the production VPS. Local code
-audit and tests passed. Production migration state was inspected. A
-fresh pre-deployment backup was created, its PostgreSQL archive and
-application image were validated, and all nine SHA-256 checks passed.
+**Deployment status: application release deployed and HTTP checks passed.**
 
-**Deployment is still in progress.** The live app is still on its
-previous image. The new image has not been built or deployed, the three
-pending migrations have not been applied, and the production backfill
-has not been run.
+| Item | Verified result |
+|---|---|
+| VPS | `srv2135500` |
+| Repository | `/opt/apps/gulmohar-analytics` |
+| Branch | `main` |
+| Previous commit | `76aeb22` |
+| Deployed commit | `c986cff` |
+| App container | `gulmohar-analytics` |
+| Port mapping | `127.0.0.1:8100` → container port `3000` |
+| Build | Docker image built successfully |
+| Runtime | Next.js 16.3.4 started without errors |
+| Local HTTP | `http://127.0.0.1:8100` returned HTTP 307 redirect to `/login` |
+| Public HTTPS | `https://gulmohar.macific.com` returned HTTP 307 redirect to `/login` |
 
-Resume at Section 10. Preserve the production database, all backups,
-local Compose changes, shared PostgreSQL, and `edutoofan`.
+The expected unauthenticated `/login` redirect confirms the application endpoint responded. It does **not** confirm successful login or role/workflow testing.
+
+### Production data backfill
+
+All three datasets have records through 28 December 2026:
+
+| Dataset | Latest date | Total records |
+|---|---:|---:|
+| Sales orders | 28 Dec 2026 | 16,294 |
+| Purchase invoices | 28 Dec 2026 | 814 |
+| Consumption invoices | 28 Dec 2026 | 1,397 |
+
+Backfill activity for 27–28 December: 1,142 sales orders processed with zero failed orders; 26 purchase records and 30 consumption records upserted.
+
+**Outstanding sales recovery warning:** the sales backfill reported `recovery_required` because older pending dates remain in saved state from November and December. The requested 27–28 December dates succeeded, but the older recovery state is not confirmed cleared. 70 unmapped sales items also require separate review. Do not describe sales recovery as fully reconciled.
+
+### Petpooja scheduler
+
+`gulmohar-petpooja-sync.timer` was verified as `enabled` and `active`. It is the daily 23:00 Asia/Kolkata systemd timer. Do not manually start the oneshot worker for routine verification; inspect timer/service status and logs when needed.
+
+### Migration caveat
+
+The incoming release from `76aeb22` to `c986cff` contained no new Prisma migration files. However, the older handover listed four migrations as pending at the 27 December inspection. A fresh production `prisma migrate status` was **not** completed during this release. Therefore, current migration state remains unverified; do not claim all historical pending migrations were applied or that the database has no pending migrations. The app runtime does not contain Prisma CLI; do not accept an unpinned `npx prisma` download inside it.
+
+### Remaining checks
+
+- [ ] Verify successful browser login and changed workflows.
+- [ ] Re-check production migration status with the pinned Prisma 6.19.3 migration-capable image/workflow before any future migration.
+- [ ] Review/resolve older sales `recovery_required` dates.
+- [ ] Review 70 unmapped sales items.
+- [ ] Record a post-deployment backup only after its exact path and validation are confirmed.
+
+Preserve the VPS-local Compose changes and backup history. Do not disturb shared PostgreSQL or EduToofan.
+
+
+For Restart the daily scheduler
+Our established scheduler is an Ubuntu systemd timer, scheduled daily at 11:00 PM IST. We should start the timer, not manually run the service. 
+
+Run:
+sudo systemctl start gulmohar-petpooja-sync.timer
+
+
+Now let's verify that the daily scheduler is active and check its next execution time.
+
+Run:
+sudo systemctl status gulmohar-petpooja-sync.timer --no-pager
+
+
+
+One final check: Let's verify the service configuration is enabled and the timer will persist across VPS reboots.
+
+Run:
+sudo systemctl is-enabled gulmohar-petpooja-sync.timer
+
+
+Let's perform the final verification.
+
+Run:
+sudo systemctl is-enabled gulmohar-petpooja-sync.timer && sudo systemctl is-active gulmohar-petpooja-sync.timer
+
+
+Expected output:
+enabled
+active

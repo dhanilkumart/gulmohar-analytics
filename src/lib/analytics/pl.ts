@@ -170,6 +170,11 @@ export interface PlCommissionLine {
 export interface MonthlyPlReport {
   periodLabel: string;
   netSales: number;
+  grossSales?: number;
+  excludedGst?: number;
+  cancelledOrderCount?: number;
+  cancelledOrderAmount?: number;
+  cancelledOrderGst?: number;
   storesAndConsumables: number;
   storesAndConsumablesPercent: number | null;
   staffWelfareItems: PlLineItem[];
@@ -234,7 +239,7 @@ export async function getMonthlyPlReport(
     };
   }
 
-  const [salesAgg, consumptionAgg, expenseEntries] =
+  const [salesAgg, cancelledSalesAgg, consumptionAgg, expenseEntries] =
     await Promise.all([
       prisma.salesOrder.aggregate({
         where: {
@@ -242,6 +247,15 @@ export async function getMonthlyPlReport(
           status: "Success",
           orderDate: { gte: startDate, lte: endDate },
         },
+        _sum: { totalAmount: true, taxTotal: true },
+      }),
+      prisma.salesOrder.aggregate({
+        where: {
+          outletId,
+          status: "Cancelled",
+          orderDate: { gte: startDate, lte: endDate },
+        },
+        _count: { _all: true },
         _sum: { totalAmount: true, taxTotal: true },
       }),
       prisma.$queryRawUnsafe<Array<{ total: number | null; cnt: number }>>(
@@ -329,6 +343,11 @@ export async function getMonthlyPlReport(
   return {
     periodLabel: range.label ?? `${range.from} to ${range.to}`,
     netSales,
+    grossSales: Number(salesAgg._sum.totalAmount ?? 0),
+    excludedGst: Number(salesAgg._sum.taxTotal ?? 0),
+    cancelledOrderCount: cancelledSalesAgg._count._all ?? 0,
+    cancelledOrderAmount: Number(cancelledSalesAgg._sum.totalAmount ?? 0),
+    cancelledOrderGst: Number(cancelledSalesAgg._sum.taxTotal ?? 0),
     storesAndConsumables,
     storesAndConsumablesPercent: calculatePlLinePercent(storesAndConsumables, netSales),
     staffWelfareItems,
