@@ -105,54 +105,46 @@ export function WastageAnalyticsSection({ data }: { data: WastageAnalyticsData }
         <CardTitle className="text-base font-semibold">Wastage Analytics</CardTitle>
         <CardDescription>Quantity-only wastage breakdown by weight (Kg) and count (Nos)</CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-10 md:items-center">
-          <div className="space-y-4 md:col-span-6">
-            <div>
-              <div className="mb-1 text-xs font-medium text-muted-foreground">Weight Wastage (Kg)</div>
-              <SemiDoughnutChart
-                items={data.weightItems}
-                totalLabel={`${data.totalWeightKg} Kg`}
-                startAngle={180}
-                endAngle={360}
-                centerY="70%"
-                emptyText="No weight-based wastage recorded."
-              />
-            </div>
-            <div>
-              <div className="mb-1 text-xs font-medium text-muted-foreground">Count Wastage (Nos)</div>
-              <SemiDoughnutChart
-                items={data.countItems}
-                totalLabel={`${data.totalCountNos} Nos`}
-                startAngle={360}
-                endAngle={180}
-                centerY="30%"
-                emptyText="No count-based wastage recorded."
-              />
-            </div>
+      <CardContent className="space-y-4">
+        <div className="space-y-4">
+          <div className="min-w-0">
+            <div className="mb-1 text-xs font-medium text-muted-foreground">Weight Wastage (Kg)</div>
+            <SemiDoughnutChart
+              items={data.weightItems}
+              totalLabel={`${data.totalWeightKg} Kg`}
+              startAngle={180}
+              endAngle={360}
+              centerY="70%"
+              emptyText="No weight-based wastage recorded."
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="mb-1 text-xs font-medium text-muted-foreground">Count Wastage (Nos)</div>
+            <SemiDoughnutChart
+              items={data.countItems}
+              totalLabel={`${data.totalCountNos} Nos`}
+              startAngle={360}
+              endAngle={180}
+              centerY="30%"
+              emptyText="No count-based wastage recorded."
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5 rounded-lg border border-border/70 bg-muted/20 p-2">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Session-wise Wastage
           </div>
 
-          <div className="space-y-5 rounded-lg border border-border/70 bg-muted/20 p-4 md:col-span-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Session-wise Wastage
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-sm font-semibold text-foreground">Weight (g)</div>
-              <div className="text-xs text-muted-foreground">Breakfast · Lunch · Dinner</div>
-              <div className="text-sm font-semibold text-foreground">
-                {formatCompactGrams(weightGrams.Breakfast)} · {formatCompactGrams(weightGrams.Lunch)} ·{" "}
-                {formatCompactGrams(weightGrams.Dinner)}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {(["Breakfast", "Lunch", "Dinner"] as const).map((session) => (
+              <div key={session} className="min-w-0">
+                <div className="text-[11px] font-medium text-muted-foreground">{session}</div>
+                <div className="text-xs font-semibold text-foreground tabular-nums">
+                  {formatCompactGrams(weightGrams[session])} g · {countNos[session]} Nos
+                </div>
               </div>
-            </div>
-
-            <div className="border-t border-border/60 pt-4 space-y-1.5">
-              <div className="text-sm font-semibold text-foreground">Count (Nos)</div>
-              <div className="text-xs text-muted-foreground">Breakfast · Lunch · Dinner</div>
-              <div className="text-sm font-semibold text-foreground">
-                {countNos.Breakfast} · {countNos.Lunch} · {countNos.Dinner}
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </CardContent>

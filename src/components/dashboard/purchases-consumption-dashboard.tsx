@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Info, Trash2 } from "lucide-react";
+import { Copy, Info, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -108,6 +108,7 @@ interface OverviewPayload {
   departmentOptions?: string[];
   purchaseSummary?: PurchaseSummaryRow[];
   cancelledPurchaseValue?: number;
+  cancelledConsumptionValue?: number;
   purchaseSummaryPagination?: {
     page: number;
     pageSize: number;
@@ -227,6 +228,16 @@ export function PurchasesConsumptionDashboard() {
     void loadData();
   }, [loadData]);
 
+  async function handleCopy(label: string, value: string | null | undefined) {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied to clipboard`);
+    } catch {
+      toast.error("Unable to copy to clipboard");
+    }
+  }
+
   async function postAction(payload: Record<string, unknown>, successMsg: string) {
     setSaving(true);
     try {
@@ -327,120 +338,120 @@ export function PurchasesConsumptionDashboard() {
               <span className="text-xs text-destructive">{dateError}</span>
             ) : null}
             <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+              open={manualDeleteConfirm !== null}
+              onOpenChange={(open) => {
+                if (!open) setManualDeleteConfirm(null);
+              }}
+              title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+              description={
+                manualDeleteConfirm
+                  ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                  : ""
+              }
+              submitLabel="Delete Permanently"
+              saving={saving}
+              onCancel={() => setManualDeleteConfirm(null)}
+              onSubmit={async () => {
+                if (!manualDeleteConfirm) return;
+                await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                setManualDeleteConfirm(null);
+              }}
+            >
+              <p className="text-sm text-muted-foreground">
+                This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+              </p>
+            </FormDialog>
+          </div>
           <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+            open={manualDeleteConfirm !== null}
+            onOpenChange={(open) => {
+              if (!open) setManualDeleteConfirm(null);
+            }}
+            title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+            description={
+              manualDeleteConfirm
+                ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                : ""
+            }
+            submitLabel="Delete Permanently"
+            saving={saving}
+            onCancel={() => setManualDeleteConfirm(null)}
+            onSubmit={async () => {
+              if (!manualDeleteConfirm) return;
+              await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+              setManualDeleteConfirm(null);
+            }}
+          >
+            <p className="text-sm text-muted-foreground">
+              This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+            </p>
+          </FormDialog>
+        </div>
         <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+          open={manualDeleteConfirm !== null}
+          onOpenChange={(open) => {
+            if (!open) setManualDeleteConfirm(null);
+          }}
+          title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+          description={
+            manualDeleteConfirm
+              ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+              : ""
+          }
+          submitLabel="Delete Permanently"
+          saving={saving}
+          onCancel={() => setManualDeleteConfirm(null)}
+          onSubmit={async () => {
+            if (!manualDeleteConfirm) return;
+            await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+            setManualDeleteConfirm(null);
+          }}
+        >
+          <p className="text-sm text-muted-foreground">
+            This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+          </p>
+        </FormDialog>
+      </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
             <div className="flex items-start justify-between gap-2">
-              <CardDescription>Total Monthly Purchases</CardDescription>
+              <CardDescription>Total Purchases</CardDescription>
               <button
                 type="button"
                 onClick={() => setCalcInfoOpen("purchases")}
-                aria-label="How Purchase Value Is Calculated"
-                title="How Purchase Value Is Calculated"
+                aria-label="Total Purchase"
+                title="Total Purchase"
                 className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Info className="h-4 w-4" />
               </button>
               <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                open={manualDeleteConfirm !== null}
+                onOpenChange={(open) => {
+                  if (!open) setManualDeleteConfirm(null);
+                }}
+                title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                description={
+                  manualDeleteConfirm
+                    ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                    : ""
+                }
+                submitLabel="Delete Permanently"
+                saving={saving}
+                onCancel={() => setManualDeleteConfirm(null)}
+                onSubmit={async () => {
+                  if (!manualDeleteConfirm) return;
+                  await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                  setManualDeleteConfirm(null);
+                }}
+              >
+                <p className="text-sm text-muted-foreground">
+                  This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                </p>
+              </FormDialog>
+            </div>
             <CardTitle className="text-2xl">₹{data.summary.totalPurchases.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</CardTitle>
             <p className="mt-1.5 text-xs text-muted-foreground">
               Cancelled Purchase Value:{" "}
@@ -453,42 +464,48 @@ export function PurchasesConsumptionDashboard() {
         <Card>
           <CardHeader className="pb-2">
             <div className="flex items-start justify-between gap-2">
-              <CardDescription>Total Monthly Consumption</CardDescription>
+              <CardDescription>Total Consumption</CardDescription>
               <button
                 type="button"
                 onClick={() => setCalcInfoOpen("consumption")}
-                aria-label="How Consumption Value Is Calculated"
-                title="How Consumption Value Is Calculated"
+                aria-label="Total Consumption"
+                title="Total Consumption"
                 className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Info className="h-4 w-4" />
               </button>
               <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                open={manualDeleteConfirm !== null}
+                onOpenChange={(open) => {
+                  if (!open) setManualDeleteConfirm(null);
+                }}
+                title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                description={
+                  manualDeleteConfirm
+                    ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                    : ""
+                }
+                submitLabel="Delete Permanently"
+                saving={saving}
+                onCancel={() => setManualDeleteConfirm(null)}
+                onSubmit={async () => {
+                  if (!manualDeleteConfirm) return;
+                  await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                  setManualDeleteConfirm(null);
+                }}
+              >
+                <p className="text-sm text-muted-foreground">
+                  This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                </p>
+              </FormDialog>
+            </div>
             <CardTitle className="text-2xl text-emerald-700">₹{data.summary.totalConsumption.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</CardTitle>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Cancelled Consumption Value:{" "}
+              <span className="font-medium tabular-nums">
+                {inr(data.cancelledConsumptionValue ?? 0)}
+              </span>
+            </p>
           </CardHeader>
         </Card>
         <Card>
@@ -503,41 +520,31 @@ export function PurchasesConsumptionDashboard() {
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Monthly Sales ({data.month})</CardDescription>
-            <CardTitle className="text-2xl">
-              {data.summary.totalSales !== null
-                ? `₹${data.summary.totalSales.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                : "No sales recorded"}
-            </CardTitle>
-          </CardHeader>
-        </Card>
         <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+          open={manualDeleteConfirm !== null}
+          onOpenChange={(open) => {
+            if (!open) setManualDeleteConfirm(null);
+          }}
+          title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+          description={
+            manualDeleteConfirm
+              ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+              : ""
+          }
+          submitLabel="Delete Permanently"
+          saving={saving}
+          onCancel={() => setManualDeleteConfirm(null)}
+          onSubmit={async () => {
+            if (!manualDeleteConfirm) return;
+            await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+            setManualDeleteConfirm(null);
+          }}
+        >
+          <p className="text-sm text-muted-foreground">
+            This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+          </p>
+        </FormDialog>
+      </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList>
@@ -742,30 +749,30 @@ export function PurchasesConsumptionDashboard() {
                   Department-wise consumption summary for the selected date range. Click a department to view invoices.
                 </CardDescription>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
@@ -787,62 +794,62 @@ export function PurchasesConsumptionDashboard() {
                   Add Consumption
                 </Button>
                 {false && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={syncTarget !== null}
-                onClick={async () => {
-                  setSyncTarget("consumption");
-                  setSyncNotice(null);
-                  try {
-                    const res = await fetch("/api/dashboard/petpooja-inventory/sync", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ target: "consumption", fromDate: "01-11-2026" }),
-                    });
-                    const json = await res.json();
-                    if (!res.ok) throw new Error(json.error || "Consumption sync failed");
-                    const r = json.results?.[0];
-                    setSyncNotice(
-                      `Consumption Invoices synced (${json.fromDate} to ${json.toDate}): ${r?.recordsFetched ?? 0} fetched, ${r?.upsertedCount ?? 0} saved.`
-                    );
-                    toast.success("Consumption Invoices synced successfully");
-                    await loadData();
-                  } catch (e) {
-                    toast.error(e instanceof Error ? e.message : "Consumption sync failed");
-                  } finally {
-                    setSyncTarget(null);
-                  }
-                }}
-              >
-                {syncTarget === "consumption" ? "Syncing Consumption..." : "Sync Consumption Invoices"}
-              </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={syncTarget !== null}
+                    onClick={async () => {
+                      setSyncTarget("consumption");
+                      setSyncNotice(null);
+                      try {
+                        const res = await fetch("/api/dashboard/petpooja-inventory/sync", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ target: "consumption", fromDate: "01-11-2026" }),
+                        });
+                        const json = await res.json();
+                        if (!res.ok) throw new Error(json.error || "Consumption sync failed");
+                        const r = json.results?.[0];
+                        setSyncNotice(
+                          `Consumption Invoices synced (${json.fromDate} to ${json.toDate}): ${r?.recordsFetched ?? 0} fetched, ${r?.upsertedCount ?? 0} saved.`
+                        );
+                        toast.success("Consumption Invoices synced successfully");
+                        await loadData();
+                      } catch (e) {
+                        toast.error(e instanceof Error ? e.message : "Consumption sync failed");
+                      } finally {
+                        setSyncTarget(null);
+                      }
+                    }}
+                  >
+                    {syncTarget === "consumption" ? "Syncing Consumption..." : "Sync Consumption Invoices"}
+                  </Button>
                 )}
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -870,247 +877,247 @@ export function PurchasesConsumptionDashboard() {
                   </SelectContent>
                 </Select>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               {(data?.consumptionSummary?.length ?? 0) === 0 ? (
                 <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                   No consumption records found for this date range.
                   <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                    open={manualDeleteConfirm !== null}
+                    onOpenChange={(open) => {
+                      if (!open) setManualDeleteConfirm(null);
+                    }}
+                    title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                    description={
+                      manualDeleteConfirm
+                        ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                        : ""
+                    }
+                    submitLabel="Delete Permanently"
+                    saving={saving}
+                    onCancel={() => setManualDeleteConfirm(null)}
+                    onSubmit={async () => {
+                      if (!manualDeleteConfirm) return;
+                      await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                      setManualDeleteConfirm(null);
+                    }}
+                  >
+                    <p className="text-sm text-muted-foreground">
+                      This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                    </p>
+                  </FormDialog>
+                </div>
               ) : (
                 <>
                   <div className="max-h-[420px] overflow-y-auto">
                     <Table>
                       <TableHeader className="sticky top-0 z-10 bg-card">
                         <TableRow>
-                        <TableHead>Department</TableHead>
-                        <TableHead className="text-right">Invoices</TableHead>
-                        <TableHead className="text-right">Active</TableHead>
-                        <TableHead className="text-right">Cancelled</TableHead>
-                        <TableHead className="text-right">Item Lines</TableHead>
-                        <TableHead className="text-right">Invoice Total (₹)</TableHead>
-                        <TableHead className="text-right">Average Invoice (₹)</TableHead>
-                        <TableHead className="text-right">Action</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(data?.consumptionSummary ?? []).map((row) => (
-                        <TableRow
-                          key={row.department}
-                          role="button"
-                          tabIndex={0}
-                          onClick={async () => {
-                            setSelectedDepartment(row.department);
-                            setDepartmentLoading(true);
-                            try {
-                              const res = await fetch(
-                                `/api/dashboard/purchases-consumption?month=${encodeURIComponent(month)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&department=${encodeURIComponent(row.department)}`
-                              );
-                              const json = await res.json();
-                              setDepartmentInvoices(json.departmentInvoices ?? []);
-                            } finally {
-                              setDepartmentLoading(false);
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              (e.currentTarget as HTMLTableRowElement).click();
-                            }
-                          }}
-                          className="cursor-pointer transition-colors hover:bg-[#f6fbff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <TableCell className="font-medium">{row.department}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.invoices}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.active}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.cancelled}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.itemLines}</TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums">{inr(row.invoiceTotal)}</TableCell>
-                          <TableCell className="text-right tabular-nums">{inr(row.averageInvoice)}</TableCell>
-                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                            {(row.manualRecords ?? 0) > 0 ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Delete manual consumption for ${row.department}`}
-                                title="View & delete manual entry"
-                                onClick={async (e) => {
-                                  e.stopPropagation();
-                                  const res = await fetch(
-                                    `/api/dashboard/purchases-consumption?month=${encodeURIComponent(month)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&department=${encodeURIComponent(row.department)}`
-                                  );
-                                  const json = await res.json();
-                                  const manual = (json.departmentInvoices ?? []).find(
-                                    (inv: { source?: string; id: string }) => inv.source === "manual"
-                                  );
-                                  if (manual) {
-                                    setManualDeleteConfirm({
-                                      kind: "consumption",
-                                      id: manual.id,
-                                      label: row.department,
-                                      date: manual.invoiceDate ?? "",
-                                      amount: manual.invoiceTotal ?? 0,
-                                    });
-                                  } else {
-                                    toast.error("No deletable manual consumption entry found.");
-                                  }
-                                }}
-                                className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
+                          <TableHead>Department</TableHead>
+                          <TableHead className="text-right">Invoices</TableHead>
+                          <TableHead className="text-right">Active</TableHead>
+                          <TableHead className="text-right">Cancelled</TableHead>
+                          <TableHead className="text-right">Item Lines</TableHead>
+                          <TableHead className="text-right">Invoice Total (₹)</TableHead>
+                          <TableHead className="text-right">Average Invoice (₹)</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  <div className="flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
-                    <span>
-                      Total departments: {data?.consumptionSummaryPagination?.totalCount ?? data?.consumptionSummary?.length ?? 0}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={consumptionPage <= 1}
-                        onClick={() => setConsumptionPage((p) => Math.max(1, p - 1))}
-                      >
-                        Previous
-                      </Button>
+                      </TableHeader>
+                      <TableBody>
+                        {(data?.consumptionSummary ?? []).map((row) => (
+                          <TableRow
+                            key={row.department}
+                            role="button"
+                            tabIndex={0}
+                            onClick={async () => {
+                              setSelectedDepartment(row.department);
+                              setDepartmentLoading(true);
+                              try {
+                                const res = await fetch(
+                                  `/api/dashboard/purchases-consumption?month=${encodeURIComponent(month)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&department=${encodeURIComponent(row.department)}`
+                                );
+                                const json = await res.json();
+                                setDepartmentInvoices(json.departmentInvoices ?? []);
+                              } finally {
+                                setDepartmentLoading(false);
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                (e.currentTarget as HTMLTableRowElement).click();
+                              }
+                            }}
+                            className="cursor-pointer transition-colors hover:bg-[#f6fbff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <TableCell className="font-medium">{row.department}</TableCell>
+                            <TableCell className="text-right tabular-nums">{row.invoices}</TableCell>
+                            <TableCell className="text-right tabular-nums">{row.active}</TableCell>
+                            <TableCell className="text-right tabular-nums">{row.cancelled}</TableCell>
+                            <TableCell className="text-right tabular-nums">{row.itemLines}</TableCell>
+                            <TableCell className="text-right font-semibold tabular-nums">{inr(row.invoiceTotal)}</TableCell>
+                            <TableCell className="text-right tabular-nums">{inr(row.averageInvoice)}</TableCell>
+                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                              {(row.manualRecords ?? 0) > 0 ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Delete manual consumption for ${row.department}`}
+                                  title="View & delete manual entry"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    const res = await fetch(
+                                      `/api/dashboard/purchases-consumption?month=${encodeURIComponent(month)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&department=${encodeURIComponent(row.department)}`
+                                    );
+                                    const json = await res.json();
+                                    const manual = (json.departmentInvoices ?? []).find(
+                                      (inv: { source?: string; id: string }) => inv.source === "manual"
+                                    );
+                                    if (manual) {
+                                      setManualDeleteConfirm({
+                                        kind: "consumption",
+                                        id: manual.id,
+                                        label: row.department,
+                                        date: manual.invoiceDate ?? "",
+                                        amount: manual.invoiceTotal ?? 0,
+                                      });
+                                    } else {
+                                      toast.error("No deletable manual consumption entry found.");
+                                    }
+                                  }}
+                                  className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                    <div className="flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
                       <span>
-                        Page {data?.consumptionSummaryPagination?.page ?? consumptionPage} of {data?.consumptionSummaryPagination?.totalPages ?? 1}
+                        Total departments: {data?.consumptionSummaryPagination?.totalCount ?? data?.consumptionSummary?.length ?? 0}
                       </span>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={consumptionPage >= (data?.consumptionSummaryPagination?.totalPages ?? 1)}
-                        onClick={() => setConsumptionPage((p) => p + 1)}
-                      >
-                        Next
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={consumptionPage <= 1}
+                          onClick={() => setConsumptionPage((p) => Math.max(1, p - 1))}
+                        >
+                          Previous
+                        </Button>
+                        <span>
+                          Page {data?.consumptionSummaryPagination?.page ?? consumptionPage} of {data?.consumptionSummaryPagination?.totalPages ?? 1}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={consumptionPage >= (data?.consumptionSummaryPagination?.totalPages ?? 1)}
+                          onClick={() => setConsumptionPage((p) => p + 1)}
+                        >
+                          Next
+                        </Button>
+                        <FormDialog
+                          open={manualDeleteConfirm !== null}
+                          onOpenChange={(open) => {
+                            if (!open) setManualDeleteConfirm(null);
+                          }}
+                          title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                          description={
+                            manualDeleteConfirm
+                              ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                              : ""
+                          }
+                          submitLabel="Delete Permanently"
+                          saving={saving}
+                          onCancel={() => setManualDeleteConfirm(null)}
+                          onSubmit={async () => {
+                            if (!manualDeleteConfirm) return;
+                            await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                            setManualDeleteConfirm(null);
+                          }}
+                        >
+                          <p className="text-sm text-muted-foreground">
+                            This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                          </p>
+                        </FormDialog>
+                      </div>
                       <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                        open={manualDeleteConfirm !== null}
+                        onOpenChange={(open) => {
+                          if (!open) setManualDeleteConfirm(null);
+                        }}
+                        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                        description={
+                          manualDeleteConfirm
+                            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                            : ""
+                        }
+                        submitLabel="Delete Permanently"
+                        saving={saving}
+                        onCancel={() => setManualDeleteConfirm(null)}
+                        onSubmit={async () => {
+                          if (!manualDeleteConfirm) return;
+                          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                          setManualDeleteConfirm(null);
+                        }}
+                      >
+                        <p className="text-sm text-muted-foreground">
+                          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                        </p>
+                      </FormDialog>
+                    </div>
                     <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
-                  <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                      open={manualDeleteConfirm !== null}
+                      onOpenChange={(open) => {
+                        if (!open) setManualDeleteConfirm(null);
+                      }}
+                      title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                      description={
+                        manualDeleteConfirm
+                          ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                          : ""
+                      }
+                      submitLabel="Delete Permanently"
+                      saving={saving}
+                      onCancel={() => setManualDeleteConfirm(null)}
+                      onSubmit={async () => {
+                        if (!manualDeleteConfirm) return;
+                        await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                        setManualDeleteConfirm(null);
+                      }}
+                    >
+                      <p className="text-sm text-muted-foreground">
+                        This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                      </p>
+                    </FormDialog>
+                  </div>
                 </>
               )}
             </CardContent>
@@ -1156,30 +1163,30 @@ export function PurchasesConsumptionDashboard() {
                 <CardTitle>Shared Purchase &amp; Consumption Categories</CardTitle>
                 <CardDescription>Deactivating a category preserves historical entries.</CardDescription>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <Button onClick={() => { setCatName(""); setCatDialog({ open: true, editing: null }); }}>Add Category</Button>
             </CardHeader>
             <CardContent>
@@ -1281,7 +1288,7 @@ export function PurchasesConsumptionDashboard() {
         onOpenChange={(open) => {
           if (!open) setCalcInfoOpen(null);
         }}
-        title={calcInfoOpen === "purchases" ? "How Purchase Value Is Calculated" : "How Consumption Value Is Calculated"}
+        title={calcInfoOpen === "purchases" ? "Total Purchase" : "Total Consumption"}
         description={`Calculation rules for ${month}`}
       >
         {calcInfoOpen === "purchases" ? (
@@ -1298,61 +1305,96 @@ export function PurchasesConsumptionDashboard() {
               <div><strong>Purchase Total</strong> = Sum of non-cancelled purchase invoice totals.</div>
               <div><strong>Cancelled Purchase Value</strong> = Sum of cancelled purchase invoice totals.</div>
               <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                open={manualDeleteConfirm !== null}
+                onOpenChange={(open) => {
+                  if (!open) setManualDeleteConfirm(null);
+                }}
+                title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                description={
+                  manualDeleteConfirm
+                    ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                    : ""
+                }
+                submitLabel="Delete Permanently"
+                saving={saving}
+                onCancel={() => setManualDeleteConfirm(null)}
+                onSubmit={async () => {
+                  if (!manualDeleteConfirm) return;
+                  await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                  setManualDeleteConfirm(null);
+                }}
+              >
+                <p className="text-sm text-muted-foreground">
+                  This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                </p>
+              </FormDialog>
+            </div>
             <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+              open={manualDeleteConfirm !== null}
+              onOpenChange={(open) => {
+                if (!open) setManualDeleteConfirm(null);
+              }}
+              title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+              description={
+                manualDeleteConfirm
+                  ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                  : ""
+              }
+              submitLabel="Delete Permanently"
+              saving={saving}
+              onCancel={() => setManualDeleteConfirm(null)}
+              onSubmit={async () => {
+                if (!manualDeleteConfirm) return;
+                await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                setManualDeleteConfirm(null);
+              }}
+            >
+              <p className="text-sm text-muted-foreground">
+                This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+              </p>
+            </FormDialog>
+          </div>
         ) : (
-          <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
-            <li>Source: Consumption Invoices, separate from customer POS Sales.</li>
-            <li>Aggregates persisted invoice totals for the selected date range by invoice date.</li>
-            <li>All synced Consumption Invoices in the selected month are included in the total and department-wise average.</li>
-          </ul>
+          <div className="space-y-4 text-sm">
+            <div className="space-y-1.5">
+              <h4 className="font-semibold text-foreground">What is Consumption?</h4>
+              <p className="text-muted-foreground">
+                Consumption is the value of items and materials used by the restaurant, based on Petpooja Consumption Invoices.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="font-semibold text-foreground">How is it calculated?</h4>
+              <ul className="list-disc space-y-1.5 pl-5 text-muted-foreground">
+                <li>We add the values of all active Consumption Invoices during the selected reporting period.</li>
+                <li>Cancelled Consumption Invoices are not included in the main Consumption total.</li>
+                <li>The value of cancelled invoices is displayed separately for reference.</li>
+                <li>Only active Consumption is used when calculating the Consumption Percentage.</li>
+              </ul>
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-3.5">
+              <h4 className="font-semibold text-foreground">Calculation Summary</h4>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Active Consumption</span>
+                <span className="font-semibold text-emerald-700 tabular-nums">
+                  {inr(data.summary.totalConsumption)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Cancelled Consumption</span>
+                <span className="font-medium text-muted-foreground tabular-nums">
+                  {inr(data.cancelledConsumptionValue ?? 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2">
+                <span className="font-medium text-foreground">Total Consumption Including Cancelled</span>
+                <span className="font-semibold text-foreground tabular-nums">
+                  {inr(data.summary.totalConsumption + (data.cancelledConsumptionValue ?? 0))}
+                </span>
+              </div>
+            </div>
+          </div>
         )}
       </DetailDrawer>
 
@@ -1445,388 +1487,436 @@ export function PurchasesConsumptionDashboard() {
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
                 <div className="text-xs text-muted-foreground">Purchase ID</div>
-                <div className="mt-1 font-medium">{selectedPurchase.purchaseId}</div>
+                <div className="mt-1 flex items-center gap-1.5 font-medium">
+                  <span>{selectedPurchase.purchaseId}</span>
+                  {selectedPurchase.purchaseId && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleCopy("Purchase ID", selectedPurchase.purchaseId);
+                      }}
+                      aria-label="Copy Purchase ID"
+                      title="Copy"
+                      className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
                 <div className="text-xs text-muted-foreground">MRN No.</div>
-                <div className="mt-1 font-medium">{selectedPurchase.mrnNo ?? "—"}</div>
+                <div className="mt-1 flex items-center gap-1.5 font-medium">
+                  <span>{selectedPurchase.mrnNo ?? "—"}</span>
+                  {selectedPurchase.mrnNo && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleCopy("MRN No.", selectedPurchase.mrnNo);
+                      }}
+                      aria-label="Copy MRN No."
+                      title="Copy"
+                      className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
                 <div className="text-xs text-muted-foreground">Invoice Date</div>
                 <div className="mt-1 font-medium">{selectedPurchase.invoiceDate ?? "—"}</div>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
                 <div className="text-xs text-muted-foreground">Supplier ID</div>
-                <div className="mt-1 font-medium">{selectedPurchase.supplierId ?? "—"}</div>
+                <div className="mt-1 flex items-center gap-1.5 font-medium">
+                  <span>{selectedPurchase.supplierId ?? "—"}</span>
+                  {selectedPurchase.supplierId && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleCopy("Supplier ID", selectedPurchase.supplierId);
+                      }}
+                      aria-label="Copy Supplier ID"
+                      title="Copy"
+                      className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
                 <div className="text-xs text-muted-foreground">Status</div>
                 <div className="mt-1 font-medium">{selectedPurchase.status ?? "—"}</div>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
                 <div className="text-xs text-muted-foreground">Payment Status</div>
                 <div className="mt-1 font-medium">{selectedPurchase.paymentStatus ?? "—"}</div>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                open={manualDeleteConfirm !== null}
+                onOpenChange={(open) => {
+                  if (!open) setManualDeleteConfirm(null);
+                }}
+                title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                description={
+                  manualDeleteConfirm
+                    ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                    : ""
+                }
+                submitLabel="Delete Permanently"
+                saving={saving}
+                onCancel={() => setManualDeleteConfirm(null)}
+                onSubmit={async () => {
+                  if (!manualDeleteConfirm) return;
+                  await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                  setManualDeleteConfirm(null);
+                }}
+              >
+                <p className="text-sm text-muted-foreground">
+                  This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                </p>
+              </FormDialog>
+            </div>
             <div className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-4 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Subtotal</span>
                 <span className="tabular-nums">{selectedPurchase.subtotal !== null ? inr(selectedPurchase.subtotal) : "—"}</span>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Tax</span>
                 <span className="tabular-nums">{selectedPurchase.tax !== null ? inr(selectedPurchase.tax) : "—"}</span>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Discount</span>
                 <span className="tabular-nums">{selectedPurchase.discount !== null ? inr(selectedPurchase.discount) : "—"}</span>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Delivery Charge</span>
                 <span className="tabular-nums">{selectedPurchase.deliveryCharge !== null ? inr(selectedPurchase.deliveryCharge) : "—"}</span>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <div className="flex justify-between border-t border-border/60 pt-2 font-semibold">
                 <span>Total</span>
                 <span className="tabular-nums">{selectedPurchase.total !== null ? inr(selectedPurchase.total) : "—"}</span>
                 <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                  open={manualDeleteConfirm !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setManualDeleteConfirm(null);
+                  }}
+                  title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                  description={
+                    manualDeleteConfirm
+                      ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                      : ""
+                  }
+                  submitLabel="Delete Permanently"
+                  saving={saving}
+                  onCancel={() => setManualDeleteConfirm(null)}
+                  onSubmit={async () => {
+                    if (!manualDeleteConfirm) return;
+                    await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                    setManualDeleteConfirm(null);
+                  }}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                  </p>
+                </FormDialog>
+              </div>
               <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+                open={manualDeleteConfirm !== null}
+                onOpenChange={(open) => {
+                  if (!open) setManualDeleteConfirm(null);
+                }}
+                title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+                description={
+                  manualDeleteConfirm
+                    ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                    : ""
+                }
+                submitLabel="Delete Permanently"
+                saving={saving}
+                onCancel={() => setManualDeleteConfirm(null)}
+                onSubmit={async () => {
+                  if (!manualDeleteConfirm) return;
+                  await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                  setManualDeleteConfirm(null);
+                }}
+              >
+                <p className="text-sm text-muted-foreground">
+                  This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+                </p>
+              </FormDialog>
+            </div>
             <FormDialog
-        open={manualDeleteConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setManualDeleteConfirm(null);
-        }}
-        title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
-        description={
-          manualDeleteConfirm
-            ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
-            : ""
-        }
-        submitLabel="Delete Permanently"
-        saving={saving}
-        onCancel={() => setManualDeleteConfirm(null)}
-        onSubmit={async () => {
-          if (!manualDeleteConfirm) return;
-          await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
-          setManualDeleteConfirm(null);
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
-        </p>
-      </FormDialog>
-    </div>
+              open={manualDeleteConfirm !== null}
+              onOpenChange={(open) => {
+                if (!open) setManualDeleteConfirm(null);
+              }}
+              title={`Delete Manual ${manualDeleteConfirm?.kind === "purchase" ? "Purchase" : "Consumption"} Entry`}
+              description={
+                manualDeleteConfirm
+                  ? `Permanently delete ${manualDeleteConfirm.label} (${manualDeleteConfirm.date}, ${inr(manualDeleteConfirm.amount)})? This action cannot be undone.`
+                  : ""
+              }
+              submitLabel="Delete Permanently"
+              saving={saving}
+              onCancel={() => setManualDeleteConfirm(null)}
+              onSubmit={async () => {
+                if (!manualDeleteConfirm) return;
+                await deleteEntry(manualDeleteConfirm.kind, manualDeleteConfirm.id);
+                setManualDeleteConfirm(null);
+              }}
+            >
+              <p className="text-sm text-muted-foreground">
+                This will permanently remove the manual entry from the database while preserving the deletion record in Activity Log.
+              </p>
+            </FormDialog>
+          </div>
         ) : null}
       </DetailDrawer>
       <FormDialog

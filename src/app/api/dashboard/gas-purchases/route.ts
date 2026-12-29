@@ -3,23 +3,21 @@ import { restaurantConfig } from "@/config/restaurant";
 import { getCurrentUser } from "@/lib/auth/scope";
 import { prisma } from "@/lib/db/client";
 
-const GAS_CYLINDER_MAP = {
-  "19kg": { itemId: "5964965", label: "19 Kg" },
-  "35kg": { itemId: "17598917", label: "35 Kg" },
-  "47.5kg": { itemId: null as string | null, label: "47.5 Kg" },
+export const GAS_CONSUMPTION_ITEM_MAP = {
+  "35kg": { itemId: "17598917", label: "Gas Cylinder 35 Kg" },
+  "19kg": { itemId: "5964965", label: "Gas Cylinder 19 Kg" },
+  fuel: { itemId: "11261609", label: "Fuel" },
 } as const;
 
-type CylinderKey = keyof typeof GAS_CYLINDER_MAP;
+type CylinderKey = keyof typeof GAS_CONSUMPTION_ITEM_MAP;
 
-const ALL_KNOWN_GAS_ITEM_IDS = Object.values(GAS_CYLINDER_MAP)
-  .map((c) => c.itemId)
-  .filter((id): id is string => Boolean(id));
+const ALL_GAS_ITEM_IDS = Object.values(GAS_CONSUMPTION_ITEM_MAP).map((c) => c.itemId);
 
-function cylinderLabelForItemId(itemId: string): string {
-  for (const entry of Object.values(GAS_CYLINDER_MAP)) {
+function labelForItemId(itemId: string, fallbackName: string): string {
+  for (const entry of Object.values(GAS_CONSUMPTION_ITEM_MAP)) {
     if (entry.itemId === itemId) return entry.label;
   }
-  return itemId;
+  return fallbackName;
 }
 
 export async function GET(request: Request) {
@@ -45,116 +43,118 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const cylinder = (searchParams.get("cylinder") ?? "all").toLowerCase();
-    const supplier = (searchParams.get("supplier") ?? "all").trim();
     const from = searchParams.get("from")?.trim() || null;
     const to = searchParams.get("to")?.trim() || null;
     const page = Math.max(1, Number(searchParams.get("page") ?? 1) || 1);
     const pageSize = 20;
 
-    // Fetch distinct suppliers for all known gas cylinder items in this outlet
-    const supplierRows = await prisma.$queryRawUnsafe<Array<{ supplierName: string }>>(
-      `SELECT DISTINCT COALESCE(NULLIF(TRIM(p.supplier_name), ''), 'Unknown') AS "supplierName"
-       FROM petpooja_purchase_items pi
-       JOIN petpooja_purchase_invoices p ON p.id = pi.purchase_invoice_id
-       WHERE p.outlet_id = $1::uuid
-         AND pi.item_id = ANY($2::text[])
-       ORDER BY "supplierName" ASC`,
-      outlet.id,
-      ALL_KNOWN_GAS_ITEM_IDS
-    );
-    const suppliers = supplierRows.map((r) => r.supplierName);
-
-    let targetItemIds: string[] = ALL_KNOWN_GAS_ITEM_IDS;
-    if (cylinder !== "all" && cylinder in GAS_CYLINDER_MAP) {
-      const mapped = GAS_CYLINDER_MAP[cylinder as CylinderKey];
-      if (!mapped.itemId) {
-        return NextResponse.json({
-          items: [],
-          pagination: { page: 1, pageSize, totalCount: 0, totalPages: 1 },
-          totals: { totalQty: 0, totalAmount: 0 },
-          suppliers,
-        });
-      }
-      targetItemIds = [mapped.itemId];
+    let targetItemIds: string[] = ALL_GAS_ITEM_IDS;
+    if (cylinder !== "all" && cylinder in GAS_CONSUMPTION_ITEM_MAP) {
+      targetItemIds = [GAS_CONSUMPTION_ITEM_MAP[cylinder as CylinderKey].itemId];
     }
 
-    const whereClauses: string[] = [
-      "p.outlet_id = $1::uuid",
-      "pi.item_id = ANY($2::text[])",
+    const baseWhere: string[] = [
+      "c.outlet_id = $1::uuid",
+      "ci.item_id = ANY($2::text[])",
     ];
     const params: unknown[] = [outlet.id, targetItemIds];
     let paramIndex = 3;
 
-    if (supplier && supplier !== "all") {
-      whereClauses.push(`COALESCE(NULLIF(TRIM(p.supplier_name), ''), 'Unknown') = $${paramIndex}`);
-      params.push(supplier);
-      paramIndex++;
-    }
     if (from) {
-      whereClauses.push(`p.invoice_date >= $${paramIndex}::date`);
+      baseWhere.push(`c.invoice_date >= $${paramIndex}::date`);
       params.push(from);
       paramIndex++;
     }
     if (to) {
-      whereClauses.push(`p.invoice_date <= $${paramIndex}::date`);
+      baseWhere.push(`c.invoice_date <= $${paramIndex}::date`);
       params.push(to);
       paramIndex++;
     }
 
-    const whereSql = whereClauses.join(" AND ");
+    const baseWhereSql = baseWhere.join(" AND ");
+    const activeCondition = `(c.raw_payload IS NULL OR c.raw_payload->>'action_status' IS NULL OR LOWER(c.raw_payload->>'action_status') <> 'cancelled')`;
+    const cancelledCondition = `(c.raw_payload IS NOT NULL AND LOWER(c.raw_payload->>'action_status') = 'cancelled')`;
 
-    const [aggRows, itemRows] = await Promise.all([
+    interface RawGasRow {
+      id: string;
+      consumptionInvoiceId: string;
+      mrnNo: string | null;
+      date: string;
+      itemId: string;
+      itemName: string;
+      department: string;
+      qty: number;
+      unit: string;
+      unitPrice: number;
+      amount: number;
+      actionStatus: string;
+    }
+
+    const [activeAggRows, activeRows, cancelledRows] = await Promise.all([
       prisma.$queryRawUnsafe<Array<{ totalCount: number; totalQty: number; totalAmount: number }>>(
         `SELECT COUNT(*)::int AS "totalCount",
-                COALESCE(SUM(pi.qty), 0)::float AS "totalQty",
-                COALESCE(SUM(pi.amount), 0)::float AS "totalAmount"
-         FROM petpooja_purchase_items pi
-         JOIN petpooja_purchase_invoices p ON p.id = pi.purchase_invoice_id
-         WHERE ${whereSql}`,
+                COALESCE(SUM(ci.qty), 0)::float AS "totalQty",
+                COALESCE(SUM(ci.amount), 0)::float AS "totalAmount"
+         FROM petpooja_consumption_items ci
+         JOIN petpooja_consumption_invoices c ON c.id = ci.consumption_invoice_id
+         WHERE ${baseWhereSql} AND ${activeCondition}`,
         ...params
       ),
-      prisma.$queryRawUnsafe<
-        Array<{
-          id: string;
-          date: string;
-          itemId: string;
-          qty: number;
-          supplier: string;
-          unitPrice: number;
-          amount: number;
-        }>
-      >(
-        `SELECT pi.id::text AS id,
-                to_char(p.invoice_date, 'YYYY-MM-DD') AS date,
-                pi.item_id AS "itemId",
-                COALESCE(pi.qty, 0)::float AS qty,
-                COALESCE(NULLIF(TRIM(p.supplier_name), ''), 'Unknown') AS supplier,
-                COALESCE(pi.price, 0)::float AS "unitPrice",
-                COALESCE(pi.amount, 0)::float AS amount
-         FROM petpooja_purchase_items pi
-         JOIN petpooja_purchase_invoices p ON p.id = pi.purchase_invoice_id
-         WHERE ${whereSql}
-         ORDER BY p.invoice_date DESC, p.purchase_id DESC, pi.line_index ASC
+      prisma.$queryRawUnsafe<RawGasRow[]>(
+        `SELECT ci.id::text AS id,
+                c.id::text AS "consumptionInvoiceId",
+                c.mrn_no AS "mrnNo",
+                to_char(c.invoice_date, 'YYYY-MM-DD') AS date,
+                ci.item_id AS "itemId",
+                ci.item_name AS "itemName",
+                COALESCE(NULLIF(TRIM(c.department), ''), 'Unassigned') AS department,
+                COALESCE(ci.qty, 0)::float AS qty,
+                COALESCE(NULLIF(TRIM(ci.lbl_unit), ''), 'NOS') AS unit,
+                COALESCE(ci.price, 0)::float AS "unitPrice",
+                COALESCE(ci.amount, 0)::float AS amount,
+                COALESCE(c.raw_payload->>'action_status', 'Active') AS "actionStatus"
+         FROM petpooja_consumption_items ci
+         JOIN petpooja_consumption_invoices c ON c.id = ci.consumption_invoice_id
+         WHERE ${baseWhereSql} AND ${activeCondition}
+         ORDER BY c.invoice_date DESC, c.mrn_no DESC NULLS LAST, ci.line_index ASC
          LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
         ...params,
         pageSize,
         (page - 1) * pageSize
       ),
+      prisma.$queryRawUnsafe<RawGasRow[]>(
+        `SELECT ci.id::text AS id,
+                c.id::text AS "consumptionInvoiceId",
+                c.mrn_no AS "mrnNo",
+                to_char(c.invoice_date, 'YYYY-MM-DD') AS date,
+                ci.item_id AS "itemId",
+                ci.item_name AS "itemName",
+                COALESCE(NULLIF(TRIM(c.department), ''), 'Unassigned') AS department,
+                COALESCE(ci.qty, 0)::float AS qty,
+                COALESCE(NULLIF(TRIM(ci.lbl_unit), ''), 'NOS') AS unit,
+                COALESCE(ci.price, 0)::float AS "unitPrice",
+                COALESCE(ci.amount, 0)::float AS amount,
+                'Cancelled'::text AS "actionStatus"
+         FROM petpooja_consumption_items ci
+         JOIN petpooja_consumption_invoices c ON c.id = ci.consumption_invoice_id
+         WHERE ${baseWhereSql} AND ${cancelledCondition}
+         ORDER BY c.invoice_date DESC, c.mrn_no DESC NULLS LAST, ci.line_index ASC`,
+        ...params
+      ),
     ]);
 
-    const agg = aggRows[0] ?? { totalCount: 0, totalQty: 0, totalAmount: 0 };
+    const agg = activeAggRows[0] ?? { totalCount: 0, totalQty: 0, totalAmount: 0 };
     const totalPages = Math.max(1, Math.ceil(agg.totalCount / pageSize));
+    const mapRow = (r: RawGasRow) => ({
+      ...r,
+      cylinder: labelForItemId(r.itemId, r.itemName),
+    });
+
+    const cancelledTotalQty = cancelledRows.reduce((s, r) => s + r.qty, 0);
+    const cancelledTotalAmount = cancelledRows.reduce((s, r) => s + r.amount, 0);
 
     return NextResponse.json({
-      items: itemRows.map((r) => ({
-        id: r.id,
-        date: r.date,
-        cylinder: cylinderLabelForItemId(r.itemId),
-        qty: r.qty,
-        supplier: r.supplier,
-        unitPrice: r.unitPrice,
-        amount: r.amount,
-      })),
+      items: activeRows.map(mapRow),
       pagination: {
         page,
         pageSize,
@@ -165,7 +165,12 @@ export async function GET(request: Request) {
         totalQty: agg.totalQty,
         totalAmount: agg.totalAmount,
       },
-      suppliers,
+      cancelled: {
+        count: cancelledRows.length,
+        totalQty: cancelledTotalQty,
+        totalAmount: cancelledTotalAmount,
+        items: cancelledRows.map(mapRow),
+      },
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load gas purchases.";

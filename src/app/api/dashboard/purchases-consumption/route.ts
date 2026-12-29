@@ -449,6 +449,20 @@ export async function GET(request: Request) {
         return true;
       }),
       cancelledPurchaseValue: purchaseSummaryTotalRows[0]?.cancelledTotal ?? 0,
+      cancelledConsumptionValue: (
+        await prisma.$queryRawUnsafe<Array<{ cancelledTotal: number }>>(
+          `SELECT COALESCE(SUM(invoice_total), 0)::float AS "cancelledTotal"
+           FROM petpooja_consumption_invoices
+           WHERE outlet_id = $1::uuid
+             AND invoice_date >= $2::date
+             AND invoice_date < $3::date
+             AND raw_payload IS NOT NULL
+             AND LOWER(raw_payload->>'action_status') = 'cancelled'`,
+          outlet.id,
+          startStr,
+          endStr
+        )
+      )[0]?.cancelledTotal ?? 0,
       purchaseSummaryPagination: {
         page: purchasePage,
         pageSize: purchasePageSize,
