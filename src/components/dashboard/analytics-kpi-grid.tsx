@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronRight, History } from "lucide-react";
 import { MetricCard } from "@/components/dashboard/ui-kit";
+import { Tooltip } from "@/components/ui/tooltip";
 import { KpiHistoryModal } from "@/components/dashboard/kpi-history-modal";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -357,19 +358,33 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         {kpis.slice(0, 5).map((kpi, idx) => (
           <div
             key={kpi.id}
-            title={
-              kpi.id === "apc"
-                ? "Average Per Cover"
-                : kpi.label === "Est. Contribution"
-                  ? "Estimated Contribution"
-                  : kpi.label === "CIV"
-                    ? "Cancelled Invoice Value"
-                    : undefined
-            }
+            title={kpi.id === "apc" ? "Average Per Cover" : undefined}
             className="flex flex-col gap-1.5"
           >
             <MetricCard
-              label={kpi.label}
+              label={
+                kpi.id === "estimated-contribution" ? (
+                  <Tooltip content="Estimated Contribution">
+                    <span
+                      tabIndex={0}
+                      className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Est. Contribution
+                    </span>
+                  </Tooltip>
+                ) : kpi.id === "cancelled-invoice-value" ? (
+                  <Tooltip content="Cancelled Invoice Value">
+                    <span
+                      tabIndex={0}
+                      className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      CIV
+                    </span>
+                  </Tooltip>
+                ) : (
+                  kpi.label
+                )
+              }
               value={kpi.value}
               gradient={kpi.gradient}
               rightSlot={
@@ -422,7 +437,29 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
         {kpis.slice(5).map((kpi) => (
           <div key={kpi.id} className="flex flex-col gap-1.5">
             <MetricCard
-              label={kpi.label}
+              label={
+                kpi.id === "estimated-contribution" ? (
+                  <Tooltip content="Estimated Contribution">
+                    <span
+                      tabIndex={0}
+                      className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Est. Contribution
+                    </span>
+                  </Tooltip>
+                ) : kpi.id === "cancelled-invoice-value" ? (
+                  <Tooltip content="Cancelled Invoice Value">
+                    <span
+                      tabIndex={0}
+                      className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      CIV
+                    </span>
+                  </Tooltip>
+                ) : (
+                  kpi.label
+                )
+              }
               value={kpi.value}
               gradient={kpi.gradient}
               rightSlot={

@@ -125,7 +125,7 @@ export const kpiGradientBgClasses: Record<KpiGradientVariant, string> = {
 };
 
 export interface MetricCardProps {
-  label: string;
+  label: ReactNode;
   value: string;
   /** Percentage change vs. the previous period, from `comparePeriodValues`. Omit when comparison is off. */
   delta?: number;

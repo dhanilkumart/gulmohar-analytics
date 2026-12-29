@@ -101,11 +101,11 @@ async function ItemAndDailySection({ range, scope }: { range: DateRange; scope: 
             Daily sales, purchase and consumption summary alongside quantity-based wastage insights.
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="min-w-0">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-10">
+          <div className="min-w-0 lg:col-span-7">
             <DailySalesPurchaseConsumptionSection data={dailyTable} />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 lg:col-span-3">
             <Suspense fallback={<Skeleton className="h-72 rounded-2xl" />}>
               <WastageOnlySection range={range} scope={scope} />
             </Suspense>
