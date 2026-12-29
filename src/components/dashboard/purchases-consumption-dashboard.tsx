@@ -13,6 +13,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FormDialog, FormField } from "@/components/ui/form-kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { StandardDataTable, type StandardColumnDef } from "@/components/data-table";
 import { GasPurchaseCard } from "./gas-purchase-card";
 import { inr } from "@/lib/format";
@@ -54,6 +61,7 @@ interface PetpoojaPurchaseRow {
 
 interface ConsumptionInvoiceRow {
   id: string;
+  source?: "imported" | "manual";
   consumptionInvoiceId: string;
   mrnNo: string | null;
   invoiceDate: string | null;
@@ -158,6 +166,53 @@ export function PurchasesConsumptionDashboard() {
   const [selectedSupplier, setSelectedSupplier] = useState<string | null>(null);
   const [selectedDepartment, setSelectedDepartment] = useState<string | null>(null);
   const [departmentInvoices, setDepartmentInvoices] = useState<ConsumptionInvoiceRow[]>([]);
+  const [selectedConsumptionInvoice, setSelectedConsumptionInvoice] = useState<{
+    id: string;
+    consumptionInvoiceId: string;
+    mrnNo: string | null;
+    invoiceDate: string | null;
+    department: string;
+    actionStatus: string;
+    invoiceTotal: number | null;
+    items: Array<{
+      id: string;
+      itemId: string;
+      itemName: string;
+      qty: number;
+      unit: string;
+      price: number;
+      amount: number;
+      taxTotal: number;
+      totalWithTax: number;
+    }>;
+  } | null>(null);
+  const [consumptionInvoiceOpen, setConsumptionInvoiceOpen] = useState(false);
+  const [consumptionInvoiceLoading, setConsumptionInvoiceLoading] = useState(false);
+  const [consumptionInvoiceError, setConsumptionInvoiceError] = useState<string | null>(null);
+
+  async function openConsumptionInvoiceDetail(invoiceId: string) {
+    setConsumptionInvoiceOpen(true);
+    setConsumptionInvoiceLoading(true);
+    setConsumptionInvoiceError(null);
+    setSelectedConsumptionInvoice(null);
+    try {
+      const res = await fetch(
+        `/api/dashboard/purchases-consumption?consumptionInvoiceDetailId=${encodeURIComponent(invoiceId)}`,
+        { cache: "no-store" }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.error || "Failed to load consumption invoice details.");
+      }
+      setSelectedConsumptionInvoice(json.invoice ?? null);
+    } catch (err) {
+      setConsumptionInvoiceError(
+        err instanceof Error ? err.message : "Failed to load consumption invoice details."
+      );
+    } finally {
+      setConsumptionInvoiceLoading(false);
+    }
+  }
   const [departmentLoading, setDepartmentLoading] = useState(false);
   const [supplierInvoices, setSupplierInvoices] = useState<PetpoojaPurchaseRow[]>([]);
   const [supplierLoading, setSupplierLoading] = useState(false);
@@ -1423,7 +1478,19 @@ export function PurchasesConsumptionDashboard() {
             <TableBody>
               {departmentInvoices.map((inv) => (
                 <TableRow key={inv.id}>
-                  <TableCell className="font-medium">{inv.consumptionInvoiceId}</TableCell>
+                  <TableCell className="font-medium">
+                    {inv.source === "imported" ? (
+                      <button
+                        type="button"
+                        onClick={() => openConsumptionInvoiceDetail(inv.id)}
+                        className="cursor-pointer font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {inv.consumptionInvoiceId}
+                      </button>
+                    ) : (
+                      inv.consumptionInvoiceId
+                    )}
+                  </TableCell>
                   <TableCell>{inv.invoiceDate ?? "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">{inv.lineItemCount}</TableCell>
                   <TableCell className="text-right tabular-nums">{inv.invoiceTotal !== null ? inr(inv.invoiceTotal) : "—"}</TableCell>
@@ -1433,6 +1500,162 @@ export function PurchasesConsumptionDashboard() {
           </Table>
         )}
       </DetailDrawer>
+
+      <Dialog open={consumptionInvoiceOpen} onOpenChange={setConsumptionInvoiceOpen}>
+        <DialogContent className="flex h-[85vh] w-[92vw] max-w-[92vw] sm:max-w-[92vw] flex-col overflow-hidden p-5">
+          <DialogHeader className="shrink-0">
+            <DialogTitle>
+              {selectedConsumptionInvoice
+                ? `Consumption Invoice — ${selectedConsumptionInvoice.consumptionInvoiceId}`
+                : "Consumption Invoice Details"}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedConsumptionInvoice
+                ? `Department: ${selectedConsumptionInvoice.department} · Date: ${selectedConsumptionInvoice.invoiceDate ?? "—"}`
+                : "Loading consumption invoice items…"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-auto">
+            {consumptionInvoiceLoading ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                Loading invoice items…
+              </div>
+            ) : consumptionInvoiceError ? (
+              <div className="py-8 text-center text-sm text-destructive">
+                {consumptionInvoiceError}
+              </div>
+            ) : !selectedConsumptionInvoice ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                No invoice details found.
+              </div>
+            ) : (
+              <div className="flex h-full flex-col gap-4">
+                <div className="grid shrink-0 grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-5">
+                  <div>
+                    <p className="text-muted-foreground">Invoice ID</p>
+                    <p className="mt-0.5 font-semibold">{selectedConsumptionInvoice.consumptionInvoiceId}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">MRN No.</p>
+                    <p className="mt-0.5 font-semibold">{selectedConsumptionInvoice.mrnNo ?? "—"}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Date</p>
+                    <p className="mt-0.5 font-semibold">{selectedConsumptionInvoice.invoiceDate ?? "—"}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Status</p>
+                    <div className="mt-0.5">
+                      <Badge
+                        variant={
+                          selectedConsumptionInvoice.actionStatus.toLowerCase() === "cancelled"
+                            ? "destructive"
+                            : "secondary"
+                        }
+                      >
+                        {selectedConsumptionInvoice.actionStatus}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Invoice Total</p>
+                    <p className="mt-0.5 font-semibold tabular-nums">
+                      {selectedConsumptionInvoice.invoiceTotal !== null
+                        ? inr(selectedConsumptionInvoice.invoiceTotal)
+                        : "—"}
+                    </p>
+                  </div>
+                </div>
+
+                {selectedConsumptionInvoice.items.length === 0 ? (
+                  <div className="py-8 text-center text-sm text-muted-foreground">
+                    No line items found for this invoice.
+                  </div>
+                ) : (
+                  <div className="min-h-0 flex-1 overflow-auto rounded-md border border-border/70">
+                    <Table>
+                      <TableHeader className="sticky top-0 z-10 bg-card [&_th]:bg-card">
+                        <TableRow>
+                          <TableHead>Item Name</TableHead>
+                          <TableHead>Item ID</TableHead>
+                          <TableHead className="text-right">Qty</TableHead>
+                          <TableHead>Unit</TableHead>
+                          <TableHead className="text-right">Unit Price</TableHead>
+                          <TableHead className="text-right">Amount</TableHead>
+                          <TableHead className="text-right">Tax</TableHead>
+                          <TableHead className="text-right">Total</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {selectedConsumptionInvoice.items.map((item) => (
+                          <TableRow key={item.id}>
+                            <TableCell className="font-normal">{item.itemName}</TableCell>
+                            <TableCell className="font-mono text-xs">{item.itemId}</TableCell>
+                            <TableCell className="text-right whitespace-nowrap tabular-nums">
+                              {item.qty.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">{item.unit}</TableCell>
+                            <TableCell className="text-right whitespace-nowrap tabular-nums">
+                              {inr(item.price)}
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap tabular-nums">
+                              {inr(item.amount)}
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap tabular-nums">
+                              {inr(item.taxTotal)}
+                            </TableCell>
+                            <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">
+                              {inr(item.totalWithTax)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                      <tfoot className="sticky bottom-0 z-10 border-t-2 border-border bg-card shadow-[0_-1px_0_0_var(--border)]">
+                        {(() => {
+                          const totalQty = selectedConsumptionInvoice.items.reduce(
+                            (sum, it) => sum + it.qty,
+                            0
+                          );
+                          const totalAmount = selectedConsumptionInvoice.items.reduce(
+                            (sum, it) => sum + it.amount,
+                            0
+                          );
+                          const totalTax = selectedConsumptionInvoice.items.reduce(
+                            (sum, it) => sum + it.taxTotal,
+                            0
+                          );
+                          const grandTotal = totalAmount + totalTax;
+                          return (
+                            <TableRow className="hover:bg-transparent">
+                              <TableCell colSpan={2} className="font-semibold">
+                                TOTAL
+                              </TableCell>
+                              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
+                                {totalQty.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                              </TableCell>
+                              <TableCell />
+                              <TableCell />
+                              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
+                                {inr(totalAmount)}
+                              </TableCell>
+                              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
+                                {inr(totalTax)}
+                              </TableCell>
+                              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums">
+                                {inr(grandTotal)}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })()}
+                      </tfoot>
+                    </Table>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <DetailDrawer
         open={selectedSupplier !== null}

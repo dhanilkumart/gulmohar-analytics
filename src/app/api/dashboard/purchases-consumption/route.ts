@@ -36,6 +36,74 @@ export async function GET(request: Request) {
     if (!outlet) return NextResponse.json({ error: "Active outlet not configured." }, { status: 400 });
 
     const { searchParams } = new URL(request.url);
+    const consumptionInvoiceDetailId = searchParams.get("consumptionInvoiceDetailId")?.trim();
+    if (consumptionInvoiceDetailId) {
+      const inv = await prisma.petpoojaConsumptionInvoice.findFirst({
+        where: { id: consumptionInvoiceDetailId, outletId: outlet.id },
+        select: {
+          id: true,
+          consumptionInvoiceId: true,
+          mrnNo: true,
+          invoiceDate: true,
+          department: true,
+          invoiceTotal: true,
+          rawPayload: true,
+          items: {
+            orderBy: { lineIndex: "asc" },
+            select: {
+              id: true,
+              itemId: true,
+              itemName: true,
+              qty: true,
+              lblUnit: true,
+              unit: true,
+              price: true,
+              amount: true,
+              tax1Amount: true,
+              tax2Amount: true,
+              tax3Amount: true,
+              tax4Amount: true,
+            },
+          },
+        },
+      });
+      if (!inv) {
+        return NextResponse.json({ error: "Consumption invoice not found." }, { status: 404 });
+      }
+      const raw = inv.rawPayload as Record<string, unknown> | null;
+      const actionStatus =
+        raw && typeof raw.action_status === "string" ? raw.action_status : "Active";
+      return NextResponse.json({
+        invoice: {
+          id: inv.id,
+          consumptionInvoiceId: inv.consumptionInvoiceId,
+          mrnNo: inv.mrnNo,
+          invoiceDate: inv.invoiceDate ? inv.invoiceDate.toISOString().slice(0, 10) : null,
+          department: inv.department ?? "Unassigned",
+          actionStatus,
+          invoiceTotal: inv.invoiceTotal !== null ? Number(inv.invoiceTotal) : null,
+          items: inv.items.map((it) => {
+            const amount = it.amount !== null ? Number(it.amount) : 0;
+            const taxTotal =
+              Number(it.tax1Amount ?? 0) +
+              Number(it.tax2Amount ?? 0) +
+              Number(it.tax3Amount ?? 0) +
+              Number(it.tax4Amount ?? 0);
+            return {
+              id: it.id,
+              itemId: it.itemId,
+              itemName: it.itemName,
+              qty: it.qty !== null ? Number(it.qty) : 0,
+              unit: it.lblUnit || it.unit || "—",
+              price: it.price !== null ? Number(it.price) : 0,
+              amount,
+              taxTotal,
+              totalWithTax: amount + taxTotal,
+            };
+          }),
+        },
+      });
+    }
     const month = searchParams.get("month") ?? new Date().toISOString().slice(0, 7);
     const fromParam = searchParams.get("from");
     const toParam = searchParams.get("to");

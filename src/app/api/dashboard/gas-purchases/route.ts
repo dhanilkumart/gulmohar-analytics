@@ -73,7 +73,6 @@ export async function GET(request: Request) {
 
     const baseWhereSql = baseWhere.join(" AND ");
     const activeCondition = `(c.raw_payload IS NULL OR c.raw_payload->>'action_status' IS NULL OR LOWER(c.raw_payload->>'action_status') <> 'cancelled')`;
-    const cancelledCondition = `(c.raw_payload IS NOT NULL AND LOWER(c.raw_payload->>'action_status') = 'cancelled')`;
 
     interface RawGasRow {
       id: string;
@@ -90,11 +89,11 @@ export async function GET(request: Request) {
       actionStatus: string;
     }
 
-    const [activeAggRows, activeRows, cancelledRows] = await Promise.all([
+    const [activeAggRows, activeRows] = await Promise.all([
       prisma.$queryRawUnsafe<Array<{ totalCount: number; totalQty: number; totalAmount: number }>>(
         `SELECT COUNT(*)::int AS "totalCount",
                 COALESCE(SUM(ci.qty), 0)::float AS "totalQty",
-                COALESCE(SUM(ci.amount), 0)::float AS "totalAmount"
+                COALESCE(SUM(ci.amount + COALESCE(ci.tax1_amount, 0) + COALESCE(ci.tax2_amount, 0) + COALESCE(ci.tax3_amount, 0) + COALESCE(ci.tax4_amount, 0)), 0)::float AS "totalAmount"
          FROM petpooja_consumption_items ci
          JOIN petpooja_consumption_invoices c ON c.id = ci.consumption_invoice_id
          WHERE ${baseWhereSql} AND ${activeCondition}`,
@@ -111,7 +110,7 @@ export async function GET(request: Request) {
                 COALESCE(ci.qty, 0)::float AS qty,
                 COALESCE(NULLIF(TRIM(ci.lbl_unit), ''), 'NOS') AS unit,
                 COALESCE(ci.price, 0)::float AS "unitPrice",
-                COALESCE(ci.amount, 0)::float AS amount,
+                (COALESCE(ci.amount, 0) + COALESCE(ci.tax1_amount, 0) + COALESCE(ci.tax2_amount, 0) + COALESCE(ci.tax3_amount, 0) + COALESCE(ci.tax4_amount, 0))::float AS amount,
                 COALESCE(c.raw_payload->>'action_status', 'Active') AS "actionStatus"
          FROM petpooja_consumption_items ci
          JOIN petpooja_consumption_invoices c ON c.id = ci.consumption_invoice_id
@@ -122,25 +121,6 @@ export async function GET(request: Request) {
         pageSize,
         (page - 1) * pageSize
       ),
-      prisma.$queryRawUnsafe<RawGasRow[]>(
-        `SELECT ci.id::text AS id,
-                c.id::text AS "consumptionInvoiceId",
-                c.mrn_no AS "mrnNo",
-                to_char(c.invoice_date, 'YYYY-MM-DD') AS date,
-                ci.item_id AS "itemId",
-                ci.item_name AS "itemName",
-                COALESCE(NULLIF(TRIM(c.department), ''), 'Unassigned') AS department,
-                COALESCE(ci.qty, 0)::float AS qty,
-                COALESCE(NULLIF(TRIM(ci.lbl_unit), ''), 'NOS') AS unit,
-                COALESCE(ci.price, 0)::float AS "unitPrice",
-                COALESCE(ci.amount, 0)::float AS amount,
-                'Cancelled'::text AS "actionStatus"
-         FROM petpooja_consumption_items ci
-         JOIN petpooja_consumption_invoices c ON c.id = ci.consumption_invoice_id
-         WHERE ${baseWhereSql} AND ${cancelledCondition}
-         ORDER BY c.invoice_date DESC, c.mrn_no DESC NULLS LAST, ci.line_index ASC`,
-        ...params
-      ),
     ]);
 
     const agg = activeAggRows[0] ?? { totalCount: 0, totalQty: 0, totalAmount: 0 };
@@ -149,9 +129,6 @@ export async function GET(request: Request) {
       ...r,
       cylinder: labelForItemId(r.itemId, r.itemName),
     });
-
-    const cancelledTotalQty = cancelledRows.reduce((s, r) => s + r.qty, 0);
-    const cancelledTotalAmount = cancelledRows.reduce((s, r) => s + r.amount, 0);
 
     return NextResponse.json({
       items: activeRows.map(mapRow),
@@ -164,12 +141,6 @@ export async function GET(request: Request) {
       totals: {
         totalQty: agg.totalQty,
         totalAmount: agg.totalAmount,
-      },
-      cancelled: {
-        count: cancelledRows.length,
-        totalQty: cancelledTotalQty,
-        totalAmount: cancelledTotalAmount,
-        items: cancelledRows.map(mapRow),
       },
     });
   } catch (error) {

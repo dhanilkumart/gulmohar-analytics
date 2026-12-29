@@ -50,12 +50,6 @@ interface GasPurchaseResponse {
     totalQty: number;
     totalAmount: number;
   };
-  cancelled: {
-    count: number;
-    totalQty: number;
-    totalAmount: number;
-    items: GasConsumptionRow[];
-  };
 }
 
 function getDefaultLast30DaysRange(): { from: string; to: string } {
@@ -78,7 +72,6 @@ export function GasPurchaseCard() {
   const [data, setData] = useState<GasPurchaseResponse | null>(null);
 
   const [selectedRow, setSelectedRow] = useState<GasConsumptionRow | null>(null);
-  const [cancelledDrawerOpen, setCancelledDrawerOpen] = useState<boolean>(false);
 
   const handleCopy = async (label: string, value: string | null | undefined) => {
     if (!value) return;
@@ -190,21 +183,6 @@ export function GasPurchaseCard() {
     [cylinder]
   );
 
-  const cancelledCount = data?.cancelled?.count ?? 0;
-
-  const actions = useMemo<StandardActionConfig[]>(
-    () => [
-      {
-        id: "cancelled-info",
-        label: `Cancelled: ${cancelledCount}`,
-        icon: <Info className="h-3.5 w-3.5 text-muted-foreground" />,
-        variant: "outline",
-        onClick: () => setCancelledDrawerOpen(true),
-      },
-    ],
-    [cancelledCount]
-  );
-
   const footer =
     data && data.items.length > 0 ? (
       <TableRow>
@@ -237,7 +215,6 @@ export function GasPurchaseCard() {
           stickyFooter: true,
         }}
         filters={filters}
-        actions={actions}
         dateRange={{
           label: "All Dates",
           value: fromDate && toDate ? { from: fromDate, to: toDate } : null,
@@ -361,55 +338,6 @@ export function GasPurchaseCard() {
                 <div className="font-semibold tabular-nums">{inr(selectedRow.amount)}</div>
               </div>
             </div>
-          </div>
-        )}
-      </DetailDrawer>
-
-      <DetailDrawer
-        open={cancelledDrawerOpen}
-        onOpenChange={setCancelledDrawerOpen}
-        title="Cancelled Gas Consumption"
-        description={`Cancelled records: ${cancelledCount} · Cancelled amount: ${inr(data?.cancelled?.totalAmount ?? 0)}`}
-        className="sm:w-[760px] sm:max-w-[760px]"
-      >
-        {(data?.cancelled?.items.length ?? 0) === 0 ? (
-          <div className="py-8 text-center text-sm text-muted-foreground">
-            No cancelled gas consumption records for the selected filters.
-          </div>
-        ) : (
-          <div className="overflow-auto rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="whitespace-nowrap">Date</TableHead>
-                  <TableHead className="whitespace-nowrap">Department</TableHead>
-                  <TableHead className="whitespace-nowrap">Item Name</TableHead>
-                  <TableHead className="whitespace-nowrap">Item ID</TableHead>
-                  <TableHead className="text-right whitespace-nowrap">Qty</TableHead>
-                  <TableHead className="whitespace-nowrap">Unit</TableHead>
-                  <TableHead className="text-right whitespace-nowrap">Unit Price</TableHead>
-                  <TableHead className="text-right whitespace-nowrap">Amount</TableHead>
-                  <TableHead className="whitespace-nowrap">Action Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data!.cancelled.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="whitespace-nowrap">{item.date}</TableCell>
-                    <TableCell className="whitespace-nowrap">{item.department}</TableCell>
-                    <TableCell className="whitespace-nowrap">{item.itemName}</TableCell>
-                    <TableCell className="font-mono text-xs">{item.itemId}</TableCell>
-                    <TableCell className="text-right tabular-nums">{num(item.qty)}</TableCell>
-                    <TableCell className="whitespace-nowrap">{item.unit}</TableCell>
-                    <TableCell className="text-right tabular-nums">{inr(item.unitPrice)}</TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums">{inr(item.amount)}</TableCell>
-                    <TableCell>
-                      <Badge variant="destructive">Cancelled</Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
           </div>
         )}
       </DetailDrawer>

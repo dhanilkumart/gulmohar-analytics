@@ -145,7 +145,7 @@ These are historical measurements, not live guarantees. Do not run a resource au
 
 | Container | Image | Role | Binding / network |
 |---|---|---|---|
-| `gulmohar-analytics` | `gulmohar-analytics-gulmohar-analytics` | Gulmohar Next.js application | `127.0.0.1:8100:8100`; connected to `shared-db-net` |
+| `gulmohar-analytics` | `gulmohar-analytics-gulmohar-analytics` | Gulmohar Next.js application | `127.0.0.1:8100:3000`; connected to `shared-db-net` |
 | `shared-postgres` | `postgres:18` | Shared PostgreSQL server | Internal port 5432; connected to `shared-db-net` |
 | `edutoofan` | `edutoofan-edutoofan` | Separate Django application | `127.0.0.1:8000:8000`; out of scope |
 
@@ -184,7 +184,7 @@ services:
     env_file:
       - .env
     ports:
-      - "127.0.0.1:8100:8100"
+      - "127.0.0.1:8100:3000"
     networks:
       - default
       - shared-db-net
@@ -213,7 +213,7 @@ The recorded build uses:
 - `npm run build`
 - Next.js standalone output
 - Runtime command `node server.js`
-- App port 8100
+- Host port 8100 → container port 3000 (verified 29 Dec 2026)
 
 The committed `next.config.ts` must retain:
 
@@ -637,7 +637,7 @@ Append an entry to Section 15.
 
 ### Petpooja daily sync worker
 
-The local repository contains a prepared worker implementation, but production deployment was **not completed** at this checkpoint.
+The following worker state was recorded during the November audit and is now superseded by the 29 December verification appended below.
 
 Local worker-related files include:
 
@@ -655,17 +655,11 @@ Local worker-related files include:
 
 The design is a finite Docker worker triggered by a systemd timer daily at 23:00 `Asia/Kolkata`; host timezone remains UTC. It is intended to reuse the existing Petpooja ingestion logic and database, without a new schema or queue.
 
-At this checkpoint:
-- No worker production deployment is confirmed.
-- `.env.sync` and worker state directory are not confirmed created.
-- systemd service/timer are not confirmed installed or enabled.
-- No initial live Petpooja ingestion is confirmed.
-- Do not deploy or enable this worker as part of an ordinary application release.
-- Treat worker setup as a separate approved deployment task.
+At the November 27 checkpoint, worker production deployment was not confirmed. See the 29 December update at the end of this document: the systemd timer is now verified enabled and active. Preserve the historical November observations as historical evidence only.
 
 ### Systemd / cron
 
-The VPS audit observed 13 standard systemd timers (e.g. apt, certbot, logrotate, sysstat). No Petpooja timer was present at the audit. No `dhanil` or root crontab entries were found at that time. Do not alter unrelated timers or cron jobs.
+The VPS audit observed 13 standard systemd timers (e.g. apt, certbot, logrotate, sysstat). No Petpooja timer was present at the 27 November audit (historical; superseded by 29 December verification). No `dhanil` or root crontab entries were found at that time. Do not alter unrelated timers or cron jobs.
 
 ---
 
@@ -685,7 +679,7 @@ Unless separately requested, reviewed, and approved, do **not**:
 - Run `docker compose down -v`.
 - Run `git reset --hard` or `git clean -fd`.
 - Delete old backups or images as routine cleanup.
-- Enable Petpooja timer or run live ingestion.
+- Disable/change the Petpooja timer or manually run live ingestion without an explicit operational reason and approval.
 - Print secrets or full `.env` contents.
 
 An application dependency upgrade is also a code change, not a server maintenance side effect. It must be present in the reviewed commit/lockfile and tested before release.
@@ -702,7 +696,7 @@ These items were not fully established in the audit. Do not invent answers:
 - Complete count of historical production app deployments.
 - Exact date/commit/image for the original first deployment.
 - Whether the current app container has already been rebuilt after the 27 Nov Git synchronization.
-- Whether the Petpooja worker has since been deployed (last verified status: not deployed).
+- Exact current worker image ID and latest successful scheduled execution result were not recorded in the 29 December release evidence.
 - Whether business data in local and VPS is identical (user chose not to compare it).
 - Current remote HEAD, current app image ID, current backup inventory, and current service health at the time of any future deployment.
 
@@ -750,7 +744,7 @@ The complete count of production deployments is unknown from available records. 
 | 27 Nov 2026 | Local vs VPS migration history | 7 migration names and checksums matched |
 | 27 Nov 2026 | Business data comparison | Not performed by user choice |
 | 27 Nov 2026 | Application rebuild/rollout after Git sync | Not confirmed by available evidence |
-| 27 Nov 2026 | Petpooja worker deployment | Not deployed/activated at last verification |
+| 27 Nov 2026 | Petpooja worker deployment | Not deployed/activated at that historical verification; superseded by 29 Dec timer status |
 
 ### 15.2 Append future release entries here
 
@@ -758,7 +752,7 @@ For each actual production release, append one row and a short detail block:
 
 | Date/time UTC | Previous commit | New commit | Image ID | Backup file | Migrations | Result |
 |---|---|---|---|---|---|---|
-| _Future entry_ | | | | | | |
+| 29 Dec 2026 | `76aeb22` | `c986cff` | Not recorded | No new 29 Dec backup path recorded | No new migration files; current DB status not freshly checked | App deployed; HTTP redirects verified |
 
 Release details:
 - Scope:
@@ -781,6 +775,7 @@ Release details:
 | 27 Nov 2026 | Consolidated VPS identity, topology, resource snapshot, services, versions, Docker/Compose configuration, PostgreSQL architecture, backup method, Git state, deployment procedure and AI handover rules. |
 | 27 Nov 2026 | Added read-only local/VPS database comparison: 205 column records match; 35 foreign keys and delete rules match; seven migration names/checksums match. Business data intentionally not compared. |
 | 27 Nov 2026 | Clarified that Git fast-forward is not the same as an app deployment; complete historical deployment count is not known. |
+| 29 Dec 2026 | Added verified app release `76aeb22` → `c986cff`, corrected host/container port mapping, recorded backfill totals and outstanding recovery warning, and superseded the November Petpooja timer status with enabled/active verification. |
 
 
 
@@ -830,3 +825,52 @@ These files were not modified or deleted during the checks. Their purpose and de
 - Compare the worker Compose configuration and Dockerfile against the current deployed repository code.
 - Confirm whether the existing worker image needs rebuilding.
 - Do not run ingestion or activate the systemd timer until configuration and preflight checks pass.
+
+
+## Latest production release and operational status — 29 December 2026
+
+This section supersedes earlier status statements where they conflict. Earlier audit sections remain as historical records.
+
+### Application release
+
+| Item | Verified result |
+|---|---|
+| VPS | `srv2135500` |
+| Repository | `/opt/apps/gulmohar-analytics` |
+| Branch | `main` |
+| Previous commit | `76aeb22` |
+| Deployed commit | `c986cff` |
+| App container | `gulmohar-analytics` |
+| Host port → container port | `127.0.0.1:8100` → `3000` |
+| Build | Successful |
+| Runtime | Next.js 16.3.4 started without errors |
+| Local endpoint | HTTP 307 → `/login` |
+| Public HTTPS endpoint | HTTP 307 → `/login` |
+
+The 307 responses are expected for unauthenticated requests. Login and changed-workflow smoke tests are not yet confirmed.
+
+### Petpooja scheduler — current status
+
+The `gulmohar-petpooja-sync.timer` systemd timer was verified `enabled` and `active` on 29 December 2026. Its established schedule is daily at 23:00 Asia/Kolkata. The November 27 statements that the timer/service were absent are historical and superseded. Do not disable the timer as part of routine app deployment. Do not manually invoke the oneshot worker merely to verify the timer. Exact worker image ID and latest successful ingestion result are not established by this release record.
+
+### Production backfill — current snapshot
+
+| Dataset | Latest date | Total records |
+|---|---:|---:|
+| Sales orders | 28 Dec 2026 | 16,294 |
+| Purchase invoices | 28 Dec 2026 | 814 |
+| Consumption invoices | 28 Dec 2026 | 1,397 |
+
+For 27–28 December, 1,142 sales orders were processed with zero failed orders; 26 purchase records and 30 consumption records were upserted. Sales recovery still reported `recovery_required` because older November/December dates remain pending in saved state. 70 unmapped sales items require review. The backfill is not fully reconciled.
+
+### Migration status limitation
+
+The incoming code range `76aeb22` → `c986cff` contained no new Prisma migration files. However, the earlier handover recorded four migrations as pending at its 27 December inspection. A fresh migration status was not completed during the 29 December release. Current migration state is therefore **unverified**. Do not assume those four migrations were applied. The app runtime image does not include Prisma CLI; do not accept an unpinned `npx prisma` download inside it. Use the pinned migration-capable workflow (Prisma CLI/client 6.19.3) for a future approved status check or migration.
+
+### Outstanding actions
+
+- [ ] Verify browser login and changed workflows.
+- [ ] Re-check production migration status using the pinned migration-capable workflow.
+- [ ] Investigate and clear older sales recovery dates safely.
+- [ ] Review 70 unmapped sales items.
+- [ ] Record exact post-deployment backup path/checksum if a backup is created.

@@ -115,18 +115,60 @@ export function PlSummaryCards({ data }: { data: MonthlyPlReport }) {
             </DetailDrawerSection>
             <DetailDrawerSection heading="How it is calculated">
               <p className="rounded-md bg-muted/40 p-2.5 font-medium text-foreground">
-                Net Sales = Successful Order Amounts − GST
+                Net Sales = Sales Amount − GST
               </p>
+              <div className="mt-2.5 space-y-1.5 rounded-lg border border-border/70 bg-muted/20 p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Gross Sales (Incl. GST)</span>
+                  <span className="font-medium tabular-nums">
+                    {data.grossSales !== undefined ? inr(data.grossSales) : "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">GST Excluded from Net Sales</span>
+                  <span className="font-medium tabular-nums text-destructive">
+                    {data.excludedGst !== undefined ? `− ${inr(data.excludedGst)}` : "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
+                  <span className="font-semibold text-foreground">Net Sales (Excl. GST)</span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {inr(data.netSales)}
+                  </span>
+                </div>
+              </div>
+            </DetailDrawerSection>
+            <DetailDrawerSection heading="Cancelled Orders (Excluded)">
+              <p className="mb-2 text-xs text-muted-foreground">
+                Cancelled orders and their GST are excluded from Net Sales and active sales GST.
+              </p>
+              <div className="space-y-1.5 rounded-lg border border-border/70 bg-muted/20 p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Cancelled Order Count</span>
+                  <span className="font-medium tabular-nums">
+                    {data.cancelledOrderCount ?? 0}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Cancelled Order Amount</span>
+                  <span className="font-medium tabular-nums">
+                    {data.cancelledOrderAmount !== undefined ? inr(data.cancelledOrderAmount) : "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Cancelled Order GST</span>
+                  <span className="font-medium tabular-nums">
+                    {data.cancelledOrderGst !== undefined ? inr(data.cancelledOrderGst) : "—"}
+                  </span>
+                </div>
+              </div>
             </DetailDrawerSection>
             <DetailDrawerSection heading="Data source">
               <p className="text-muted-foreground">Petpooja sales records.</p>
             </DetailDrawerSection>
-            <DetailDrawerSection heading="What is not included">
-              <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-                <li>Cancelled orders.</li>
-                <li>GST collected on behalf of the government.</li>
-              </ul>
-            </DetailDrawerSection>
+            <div className="mt-4 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+              GST collected on behalf of the government.
+            </div>
           </>
         )}
 

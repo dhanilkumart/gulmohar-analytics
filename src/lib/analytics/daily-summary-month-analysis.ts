@@ -283,7 +283,7 @@ export async function getDailySummaryMonthAnalysis(
     ),
     prisma.$queryRawUnsafe<Array<{ month: string; total: number }>>(
       `SELECT TO_CHAR(c.invoice_date, 'YYYY-MM') AS month,
-              COALESCE(SUM(ci.amount), 0)::float8 AS total
+              COALESCE(SUM(ci.amount + COALESCE(ci.tax1_amount, 0) + COALESCE(ci.tax2_amount, 0) + COALESCE(ci.tax3_amount, 0) + COALESCE(ci.tax4_amount, 0)), 0)::float8 AS total
        FROM petpooja_consumption_items ci
        JOIN petpooja_consumption_invoices c ON c.id = ci.consumption_invoice_id
        WHERE c.outlet_id = $1::uuid
@@ -295,7 +295,7 @@ export async function getDailySummaryMonthAnalysis(
     ),
     prisma.$queryRawUnsafe<Array<{ month: string; total: number }>>(
       `SELECT TO_CHAR(c.invoice_date, 'YYYY-MM') AS month,
-              COALESCE(SUM(ci.amount), 0)::float8 AS total
+              COALESCE(SUM(ci.amount + COALESCE(ci.tax1_amount, 0) + COALESCE(ci.tax2_amount, 0) + COALESCE(ci.tax3_amount, 0) + COALESCE(ci.tax4_amount, 0)), 0)::float8 AS total
        FROM petpooja_consumption_items ci
        JOIN petpooja_consumption_invoices c ON c.id = ci.consumption_invoice_id
        WHERE c.outlet_id = $1::uuid
@@ -386,7 +386,7 @@ export async function getMonthlyMajorStoreItems(
               MAX(ci.unit) AS unit,
               COUNT(DISTINCT ci.unit)::int AS unit_count,
               COALESCE(SUM(ci.qty), 0)::float8 AS total_qty,
-              COALESCE(SUM(ci.amount), 0)::float8 AS total_amount
+              COALESCE(SUM(ci.amount + COALESCE(ci.tax1_amount, 0) + COALESCE(ci.tax2_amount, 0) + COALESCE(ci.tax3_amount, 0) + COALESCE(ci.tax4_amount, 0)), 0)::float8 AS total_amount
        FROM petpooja_consumption_items ci
        JOIN petpooja_consumption_invoices c ON c.id = ci.consumption_invoice_id
        WHERE c.outlet_id = $1::uuid
