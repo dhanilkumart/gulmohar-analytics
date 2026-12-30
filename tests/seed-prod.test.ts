@@ -279,7 +279,7 @@ async function runAllTests() {
     // Organization check
     const org = db.organizations.get("AG");
     assert(Boolean(org), "Org AG exists");
-    assertEquals(org.name, "Ashirvad Gulmohar", "Org name matches");
+    assertEquals(org.name, "Gulmohar Analytics", "Org name matches");
 
     // Outlet check
     const outlet = db.outlets.get("KOZ-001");

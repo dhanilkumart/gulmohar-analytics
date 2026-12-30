@@ -2,8 +2,8 @@
  * Production Database Bootstrap Script for Gulmohar Analytics
  *
  * PROVISIONING SCOPE:
- * 1. Root Organization: "Ashirvad Gulmohar" (code: "AG")
- * 2. Primary Production Outlet: "Ashirvad Gulmohar - Kozhikode 1" (code: "KOZ-001", petpooja_rest_id: "9780nusx")
+ * 1. Root Organization: "Gulmohar Analytics" (code: "GA")
+ * 2. Primary Production Outlet: "Gulmohar Restaurant - Kozhikode 1" (code: "KOZ-001", petpooja_rest_id: "9780nusx")
  *    - EXCLUSIVITY: KOZ-002 is strictly a development/testing outlet and is NEVER created here.
  * 3. Initial Core Operational Departments for KOZ-001:
  *    - D01: Kitchen (benchmarkHeadcount: 16)
@@ -161,10 +161,10 @@ export function validateProductionBootstrapConfig() {
 // 2. Production Constants
 // -----------------------------------------------------------------------------
 const PROD_ORG_CODE = "AG";
-const PROD_ORG_NAME = "Ashirvad Gulmohar";
+const PROD_ORG_NAME = "Gulmohar Analytics";
 
 const PROD_OUTLET_CODE = "KOZ-001";
-const PROD_OUTLET_NAME = "Ashirvad Gulmohar - Kozhikode 1";
+const PROD_OUTLET_NAME = "Gulmohar Restaurant - Kozhikode 1";
 const PROD_OUTLET_CITY = "Kozhikode";
 const PROD_OUTLET_ADDRESS = "Mavoor Road, Kozhikode, Kerala";
 const PROD_OUTLET_PETPOOJA_ID = "9780nusx";

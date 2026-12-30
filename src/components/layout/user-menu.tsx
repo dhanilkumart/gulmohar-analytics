@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, LogOut, ShieldCheck, Store } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { restaurantConfig } from "@/config/restaurant";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,7 +54,7 @@ export function UserMenu() {
   };
 
   const getInitials = (name?: string) => {
-    if (!name) return "AG";
+    if (!name) return restaurantConfig.brandInitials;
     const parts = name.split(" ");
     return parts.length > 1
       ? (parts[0][0] + parts[1][0]).toUpperCase()

@@ -48,7 +48,7 @@ async function runOperatorEndpointVerification() {
       create: {
         organizationId: org.id,
         code: TEST_OUTLET_A_CODE,
-        name: "Ashirvad Gulmohar Outlet A",
+        name: "Gulmohar Restaurant Outlet A",
         city: "Kozhikode",
         isActive: true,
       },
@@ -61,7 +61,7 @@ async function runOperatorEndpointVerification() {
       create: {
         organizationId: org.id,
         code: TEST_OUTLET_B_CODE,
-        name: "Ashirvad Gulmohar Outlet B",
+        name: "Gulmohar Restaurant Outlet B",
         city: "Bangalore",
         isActive: true,
       },

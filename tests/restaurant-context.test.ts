@@ -48,7 +48,7 @@ test("configured outlet resolves database identity and restaurant name", async (
   const result = await resolveRestaurantContext(user);
   assert.equal(result.outletId, outlet.id);
   assert.equal(result.organizationId, "org");
-  assert.equal(result.restaurantName, "Ashirvad Gulmohar");
+  assert.equal(result.restaurantName, "Gulmohar Analytics");
   assert.equal(result.outletCode, "KOZ-001");
 });
 for (const [label, value, message] of [

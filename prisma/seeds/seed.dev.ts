@@ -34,7 +34,7 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 async function main() {
-  console.log("🌱 Starting development seed for Ashirvad Gulmohar...");
+  console.log("🌱 Starting development seed for Gulmohar Analytics...");
 
   // 1. Create or ensure Root Organization
   const org = await prisma.organization.upsert({
@@ -42,7 +42,7 @@ async function main() {
     update: {},
     create: {
       code: "AG",
-      name: "Ashirvad Gulmohar Restaurant",
+      name: "Gulmohar Analytics",
     },
   });
   console.log(`✅ Organization ready: ${org.name} (${org.code})`);
@@ -54,7 +54,7 @@ async function main() {
     create: {
       organizationId: org.id,
       code: "KOZ-001",
-      name: "Ashirvad Gulmohar - Kozhikode 1",
+      name: "Gulmohar Restaurant - Kozhikode 1",
       city: "Kozhikode",
       address: "Mavoor Road, Kozhikode, Kerala",
       isActive: true,
@@ -67,7 +67,7 @@ async function main() {
     create: {
       organizationId: org.id,
       code: "KOZ-002",
-      name: "Ashirvad Gulmohar - Kozhikode 2",
+      name: "Gulmohar Restaurant - Kozhikode 2",
       city: "Kozhikode",
       address: "Palayam, Kozhikode, Kerala",
       isActive: true,
