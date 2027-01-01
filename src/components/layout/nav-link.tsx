@@ -1,9 +1,38 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
+import { Loader2 } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "./nav-items";
+
+function NavLinkContent({
+  item,
+  collapsed,
+}: {
+  item: NavItem;
+  collapsed?: boolean;
+}) {
+  const { pending } = useLinkStatus();
+  const Icon = item.icon;
+
+  return (
+    <>
+      <Icon className={cn("size-[18px] shrink-0", pending && "opacity-75")} />
+      {!collapsed ? (
+        <>
+          <span className="truncate">{item.label}</span>
+          {pending ? (
+            <Loader2
+              aria-hidden="true"
+              className="ml-auto size-3.5 shrink-0 animate-spin opacity-70"
+            />
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
 
 export function NavLink({
   item,
@@ -18,7 +47,6 @@ export function NavLink({
   const searchParams = useSearchParams();
   const isActive =
     item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href);
-  const Icon = item.icon;
 
   // Carry the current query string (global date-range/comparison + any
   // other params) across navigation, so switching pages from the sidebar
@@ -39,8 +67,7 @@ export function NavLink({
         collapsed && "justify-center px-0"
       )}
     >
-      <Icon className="size-[18px] shrink-0" />
-      {!collapsed ? <span className="truncate">{item.label}</span> : null}
+      <NavLinkContent item={item} collapsed={collapsed} />
     </Link>
   );
 }

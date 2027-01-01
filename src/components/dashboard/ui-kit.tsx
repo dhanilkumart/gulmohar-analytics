@@ -124,9 +124,77 @@ export const kpiGradientBgClasses: Record<KpiGradientVariant, string> = {
   "rose-pink": "bg-kpi-rose-pink",
 };
 
+export const kpiGradientTheme: Record<
+  KpiGradientVariant,
+  {
+    bg: string;
+    footerBg: string;
+    footerBorder: string;
+    footerText: string;
+    badge: string;
+  }
+> = {
+  "flame-red": {
+    bg: "bg-kpi-flame-red",
+    footerBg: "bg-black/15",
+    footerBorder: "border-t border-[#f55c46]",
+    footerText: "text-white/95",
+    badge: "bg-white/20 text-white border-white/25",
+  },
+  "saffron-amber": {
+    bg: "bg-kpi-saffron-amber",
+    footerBg: "bg-black/15",
+    footerBorder: "border-t border-[#ffb95e]",
+    footerText: "text-white/95",
+    badge: "bg-white/20 text-white border-white/25",
+  },
+  "rose-pink": {
+    bg: "bg-kpi-rose-pink",
+    footerBg: "bg-black/15",
+    footerBorder: "border-t border-[#ef64a0]",
+    footerText: "text-white/95",
+    badge: "bg-white/20 text-white border-white/25",
+  },
+  "deep-green": {
+    bg: "bg-kpi-deep-green",
+    footerBg: "bg-black/15",
+    footerBorder: "border-t border-[#24ad7c]",
+    footerText: "text-white/95",
+    badge: "bg-white/20 text-white border-white/25",
+  },
+  "royal-violet": {
+    bg: "bg-kpi-royal-violet",
+    footerBg: "bg-black/15",
+    footerBorder: "border-t border-[#b958e9]",
+    footerText: "text-white/95",
+    badge: "bg-white/20 text-white border-white/25",
+  },
+  "burnt-orange": {
+    bg: "bg-kpi-burnt-orange",
+    footerBg: "bg-black/15",
+    footerBorder: "border-t border-[#e39264]",
+    footerText: "text-white/95",
+    badge: "bg-white/20 text-white border-white/25",
+  },
+  "ocean-blue": {
+    bg: "bg-kpi-ocean-blue",
+    footerBg: "bg-black/15",
+    footerBorder: "border-t border-[#4697c5]",
+    footerText: "text-white/95",
+    badge: "bg-white/20 text-white border-white/25",
+  },
+  teal: {
+    bg: "bg-kpi-teal",
+    footerBg: "bg-black/15",
+    footerBorder: "border-t border-[#45b7b3]",
+    footerText: "text-white/95",
+    badge: "bg-white/20 text-white border-white/25",
+  },
+};
+
 export interface MetricCardProps {
   label: ReactNode;
-  value: string;
+  value: ReactNode;
   /** Percentage change vs. the previous period, from `comparePeriodValues`. Omit when comparison is off. */
   delta?: number;
   /** When true, a negative delta is good (cost, wastage) — matches `DeltaBadge`. */
@@ -139,6 +207,7 @@ export interface MetricCardProps {
   highlight?: boolean;
   gradient?: KpiGradientVariant;
   textColor?: "white" | "black";
+  footer?: ReactNode;
   loading?: boolean;
   className?: string;
 }
@@ -156,6 +225,7 @@ export function MetricCard({
   highlight = false,
   gradient,
   textColor,
+  footer,
   loading = false,
   className,
 }: MetricCardProps) {
@@ -177,7 +247,8 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        "surface-card group p-5 text-left transition-all duration-200 border-border/40",
+        "surface-card group flex flex-col justify-between overflow-hidden text-left transition-all duration-200 border-border/40",
+        !footer && "p-5",
         highlight && !hasGradient && "bg-primary text-primary-foreground border-primary",
         hasGradient && gradient && kpiGradientBgClasses[gradient],
         isWhiteText && "text-white border-white/20",
@@ -185,7 +256,7 @@ export function MetricCard({
         className
       )}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className={cn("flex items-start justify-between gap-3", footer && "p-5")}>
         {/* Left Side: Label, Value, Delta */}
         <div className="@container min-w-0 flex-1">
           <p
@@ -199,7 +270,7 @@ export function MetricCard({
           >
             {label}
           </p>
-          <p className="num mt-2 text-[clamp(1.05rem,19cqi,1.7rem)] font-bold tracking-tight">{value}</p>
+          <div className="num mt-2 text-[clamp(1.05rem,19cqi,1.7rem)] font-bold tracking-tight">{value}</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             {typeof delta === "number" ? (
               <DeltaBadge
@@ -244,6 +315,18 @@ export function MetricCard({
           </span>
         ) : null}
       </div>
+      {footer ? (
+        <div
+          className={cn(
+            "px-5 py-2.5 text-xs",
+            gradient ? kpiGradientTheme[gradient].footerBg : "bg-muted/30",
+            gradient ? kpiGradientTheme[gradient].footerBorder : "border-t border-border/40",
+            gradient ? kpiGradientTheme[gradient].footerText : "text-muted-foreground"
+          )}
+        >
+          {footer}
+        </div>
+      ) : null}
     </div>
   );
 }

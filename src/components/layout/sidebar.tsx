@@ -2,13 +2,14 @@
 
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { restaurantConfig } from "@/config/restaurant";
 import { SidebarNav } from "./sidebar-nav";
 
 function Brand({ collapsed }: { collapsed?: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-3 px-2">
       <span className="bg-primary text-primary-foreground grid h-10 w-10 shrink-0 place-items-center rounded-2xl">
-        <span className="font-display text-sm font-bold">AG</span>
+        <span className="font-display text-sm font-bold">{restaurantConfig.brandInitials}</span>
       </span>
       {!collapsed ? (
         <div className="min-w-0">

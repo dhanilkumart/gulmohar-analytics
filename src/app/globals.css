@@ -252,3 +252,13 @@
 @utility bg-kpi-rose-pink {
   background-image: var(--gradient-kpi-rose-pink);
 }
+
+.login-page-bg {
+  min-height: 100vh;
+  background-color: #f4f7ff;
+  background-image:
+    radial-gradient(at 0% 0%, #dcf8fc 0px, transparent 50%),
+    radial-gradient(at 100% 0%, #dfe6ff 0px, transparent 50%),
+    radial-gradient(at 100% 100%, #d4e0ff 0px, transparent 50%),
+    radial-gradient(at 0% 100%, #eceeff 0px, transparent 50%);
+}

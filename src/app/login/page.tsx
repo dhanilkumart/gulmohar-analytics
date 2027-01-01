@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { restaurantConfig } from "@/config/restaurant";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -46,11 +47,11 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-muted/40 p-4">
-      <Card className="w-full max-w-md shadow-lg border-border">
+    <div className="login-page-bg flex min-h-screen w-full items-center justify-center p-4">
+      <Card className="w-full max-w-[450px] rounded-[50px] border-0 ring-0 bg-white px-6 py-8 shadow-[0_12px_40px_rgba(100,116,155,0.08)] sm:px-10 sm:py-12">
         <CardHeader className="space-y-2 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
-            <span className="font-display text-lg font-bold">AG</span>
+            <span className="font-display text-lg font-bold">{restaurantConfig.brandInitials}</span>
           </div>
           <CardTitle className="font-display text-2xl font-bold tracking-tight">
             Gulmohar Restaurant
@@ -71,7 +72,7 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <Label htmlFor="username">Username</Label>
               <div className="relative">
-                <User className="text-muted-foreground absolute top-2.5 left-3 h-4 w-4" />
+                <User className="text-muted-foreground absolute top-3.5 left-3 h-4 w-4" />
                 <Input
                   id="username"
                   name="username"
@@ -81,7 +82,7 @@ export default function LoginPage() {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="pl-9"
+                  className="h-11 pl-9"
                   disabled={isLoading}
                 />
               </div>
@@ -90,7 +91,7 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <Label htmlFor="password">Password</Label>
               <div className="relative">
-                <Lock className="text-muted-foreground absolute top-2.5 left-3 h-4 w-4" />
+                <Lock className="text-muted-foreground absolute top-3.5 left-3 h-4 w-4" />
                 <Input
                   id="password"
                   name="password"
@@ -100,13 +101,13 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-9"
+                  className="h-11 pl-9"
                   disabled={isLoading}
                 />
               </div>
             </div>
 
-            <Button type="submit" className="w-full mt-2" disabled={isLoading}>
+            <Button type="submit" className="mt-2 h-11 w-full rounded-lg" disabled={isLoading}>
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

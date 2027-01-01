@@ -5,6 +5,7 @@ import { Copy, Info, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -507,11 +508,19 @@ export function PurchasesConsumptionDashboard() {
                 </p>
               </FormDialog>
             </div>
-            <CardTitle className="text-2xl">₹{data.summary.totalPurchases.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</CardTitle>
+            <CardTitle className="text-2xl">
+              {!data && loading ? (
+                <Skeleton className="mt-1 h-8 w-32" />
+              ) : data ? (
+                `₹${data.summary.totalPurchases.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              ) : (
+                "—"
+              )}
+            </CardTitle>
             <p className="mt-1.5 text-xs text-muted-foreground">
               Cancelled Purchase Value:{" "}
               <span className="font-medium tabular-nums">
-                {inr(data.cancelledPurchaseValue ?? 0)}
+                {!data && loading ? "—" : inr(data?.cancelledPurchaseValue ?? 0)}
               </span>
             </p>
           </CardHeader>
@@ -554,11 +563,19 @@ export function PurchasesConsumptionDashboard() {
                 </p>
               </FormDialog>
             </div>
-            <CardTitle className="text-2xl text-emerald-700">₹{data.summary.totalConsumption.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</CardTitle>
+            <CardTitle className="text-2xl text-emerald-700">
+              {!data && loading ? (
+                <Skeleton className="mt-1 h-8 w-32" />
+              ) : data ? (
+                `₹${data.summary.totalConsumption.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              ) : (
+                "—"
+              )}
+            </CardTitle>
             <p className="mt-1.5 text-xs text-muted-foreground">
               Cancelled Consumption Value:{" "}
               <span className="font-medium tabular-nums">
-                {inr(data.cancelledConsumptionValue ?? 0)}
+                {!data && loading ? "—" : inr(data?.cancelledConsumptionValue ?? 0)}
               </span>
             </p>
           </CardHeader>

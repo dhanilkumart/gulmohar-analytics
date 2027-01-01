@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronRight, History } from "lucide-react";
-import { MetricCard } from "@/components/dashboard/ui-kit";
+import { MetricCard, kpiGradientTheme } from "@/components/dashboard/ui-kit";
 import { Tooltip } from "@/components/ui/tooltip";
 import { KpiHistoryModal } from "@/components/dashboard/kpi-history-modal";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { inr, num } from "@/lib/format";
 import type { AnalyticsKpiDashboardData } from "@/lib/analytics/analytics-kpis";
 
@@ -53,10 +54,79 @@ const STATUS_BADGE_VARIANT: Record<CompletenessStatus, "default" | "secondary" |
   Unavailable: "destructive",
 };
 
-export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) {
+export function AnalyticsKpiGrid({
+  data,
+  isLoading = false,
+}: {
+  data: AnalyticsKpiDashboardData | null;
+  isLoading?: boolean;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [missingDishesOpen, setMissingDishesOpen] = useState(false);
   const [historyKpi, setHistoryKpi] = useState<{ key: string; title: string; isCurrency: boolean } | null>(null);
+
+  const loading = isLoading || !data;
+
+  if (loading) {
+    const skeletonCards = [
+      { id: "total-sales", label: "Total Sales", gradient: "flame-red" as const },
+      { id: "net-orders", label: "Net Orders", gradient: "saffron-amber" as const },
+      { id: "total-pax", label: "Total Pax", gradient: "rose-pink" as const },
+      { id: "apc", label: "APC", gradient: "deep-green" as const },
+      { id: "average-order-value", label: "Average Order Value", gradient: "royal-violet" as const },
+      { id: "average-sales", label: "Average Sales", gradient: "burnt-orange" as const },
+      { id: "total-purchases", label: "Total Purchases", gradient: "ocean-blue" as const },
+      { id: "total-consumption", label: "Total Consumption", gradient: "teal" as const },
+      { id: "estimated-contribution", label: "Est. Contribution", gradient: "burnt-orange" as const },
+      { id: "cancelled-invoice-value", label: "CIV", gradient: "saffron-amber" as const },
+    ];
+
+    const renderSkeletonCard = (card: (typeof skeletonCards)[number]) => (
+      <div
+        key={card.id}
+        title={card.id === "apc" ? "Average Per Cover" : undefined}
+        className="flex flex-col gap-1.5"
+      >
+        <MetricCard
+          label={
+            card.id === "estimated-contribution" ? (
+              <Tooltip content="Estimated Contribution">
+                <span className="rounded-xs">Est. Contribution</span>
+              </Tooltip>
+            ) : card.id === "cancelled-invoice-value" ? (
+              <Tooltip content="Cancelled Invoice Value">
+                <span className="rounded-xs">CIV</span>
+              </Tooltip>
+            ) : (
+              card.label
+            )
+          }
+          value={<Skeleton className="mt-1 h-7 w-24 bg-white/25" />}
+          gradient={card.gradient}
+          footer={
+            <div className="flex items-center justify-between gap-2">
+              <span />
+              <span className="inline-flex items-center gap-0.5 font-medium opacity-75">
+                View details
+                <ChevronRight className="h-3 w-3" />
+              </span>
+            </div>
+          }
+        />
+      </div>
+    );
+
+    return (
+      <>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {skeletonCards.slice(0, 5).map(renderSkeletonCard)}
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {skeletonCards.slice(5).map(renderSkeletonCard)}
+        </div>
+      </>
+    );
+  }
 
   const paxCoveragePct =
     data.netOrders > 0 ? Math.round((data.paxRecordedOrders / data.netOrders) * 100) : 0;
@@ -409,26 +479,31 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
                   <History className="h-4 w-4" />
                 </button>
               }
-            />
-            <div className="flex items-center justify-between gap-2 px-1 text-xs">
-              {kpi.status !== "Complete" ? (
-                <div className="flex min-w-0 items-center gap-1.5" title={kpi.statusNote}>
-                  <Badge variant={STATUS_BADGE_VARIANT[kpi.status]} className="shrink-0 px-1.5 py-0 text-[10px]">
-                    {kpi.status}
-                  </Badge>
+              footer={
+                <div className="flex items-center justify-between gap-2">
+                  {kpi.status !== "Complete" ? (
+                    <div className="flex min-w-0 items-center gap-1.5" title={kpi.statusNote}>
+                      <Badge
+                        variant={STATUS_BADGE_VARIANT[kpi.status]}
+                        className={`shrink-0 border px-1.5 py-0 text-[10px] ${kpiGradientTheme[kpi.gradient].badge}`}
+                      >
+                        {kpi.status}
+                      </Badge>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(kpi.id)}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-sm font-medium outline-none transition-opacity hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    View details
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
                 </div>
-              ) : (
-                <span />
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedId(kpi.id)}
-                className="text-primary hover:underline inline-flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                View details
-                <ChevronRight className="h-3 w-3" />
-              </button>
-            </div>
+              }
+            />
           </div>
         ))}
       </div>
@@ -484,26 +559,31 @@ export function AnalyticsKpiGrid({ data }: { data: AnalyticsKpiDashboardData }) 
                   <History className="h-4 w-4" />
                 </button>
               }
-            />
-            <div className="flex items-center justify-between gap-2 px-1 text-xs">
-              {kpi.status !== "Complete" ? (
-                <div className="flex min-w-0 items-center gap-1.5" title={kpi.statusNote}>
-                  <Badge variant={STATUS_BADGE_VARIANT[kpi.status]} className="shrink-0 px-1.5 py-0 text-[10px]">
-                    {kpi.status}
-                  </Badge>
+              footer={
+                <div className="flex items-center justify-between gap-2">
+                  {kpi.status !== "Complete" ? (
+                    <div className="flex min-w-0 items-center gap-1.5" title={kpi.statusNote}>
+                      <Badge
+                        variant={STATUS_BADGE_VARIANT[kpi.status]}
+                        className={`shrink-0 border px-1.5 py-0 text-[10px] ${kpiGradientTheme[kpi.gradient].badge}`}
+                      >
+                        {kpi.status}
+                      </Badge>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(kpi.id)}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-sm font-medium outline-none transition-opacity hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    View details
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
                 </div>
-              ) : (
-                <span />
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedId(kpi.id)}
-                className="text-primary hover:underline inline-flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                View details
-                <ChevronRight className="h-3 w-3" />
-              </button>
-            </div>
+              }
+            />
           </div>
         ))}
       </div>
