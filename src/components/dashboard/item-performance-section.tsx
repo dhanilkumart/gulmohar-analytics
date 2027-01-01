@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { DetailDrawer } from "@/components/ui/detail-drawer";
 import * as echarts from "echarts";
 import { StandardDataTable, type StandardColumnDef } from "@/components/data-table";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -106,12 +110,14 @@ function SearchableDishTableCard({
   items,
   emptyMessage,
   onSelectItem,
+  embedded = false,
 }: {
   title: string;
-  description: string;
+  description?: string;
   items: ConsolidatedDishEntry[];
   emptyMessage: string;
   onSelectItem: (item: ConsolidatedDishEntry) => void;
+  embedded?: boolean;
 }) {
   const columns = useMemo<StandardColumnDef<ConsolidatedDishEntry>[]>(
     () => [
@@ -131,9 +137,19 @@ function SearchableDishTableCard({
         headerClassName: "px-2",
         className: "w-[46%] px-2 font-normal whitespace-normal break-words",
         cell: (item) => (
-          <span className="block whitespace-normal break-words" title={item.dishName}>
-            {item.dishName}
-          </span>
+          <div className="min-w-0">
+            <span className="block whitespace-normal break-words" title={item.dishName}>
+              {item.dishName}
+            </span>
+            {item.isUnmapped ? (
+              <Badge
+                variant="outline"
+                className="mt-1 border-amber-300 bg-amber-50 px-1.5 py-0 text-[10px] text-amber-800"
+              >
+                Unmapped
+              </Badge>
+            ) : null}
+          </div>
         ),
       },
       {
@@ -167,10 +183,57 @@ function SearchableDishTableCard({
     [items]
   );
 
+  const [embeddedQuery, setEmbeddedQuery] = useState("");
+  const filteredEmbeddedItems = useMemo(() => {
+    if (!embedded) return items;
+    const q = embeddedQuery.trim().toLowerCase();
+    return q ? items.filter((item) => item.dishName.toLowerCase().includes(q)) : items;
+  }, [embedded, embeddedQuery, items]);
+
+  if (embedded) {
+    return (
+      <div className="flex h-full flex-col">
+        <div className="mb-2 flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-sm font-semibold">{title}</CardTitle>
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={embeddedQuery}
+              onChange={(e) => setEmbeddedQuery(e.target.value)}
+              placeholder="Search dish name..."
+              className="h-9 pl-9"
+            />
+          </div>
+        </div>
+        <StandardDataTable
+          title=""
+          data={filteredEmbeddedItems}
+          columns={columns}
+          getRowId={(item) => item.dishName}
+          features={{
+            search: false,
+            dateRange: false,
+            filters: false,
+            sorting: false,
+            pagination: false,
+            stickyHeader: true,
+            stickyFooter: false,
+          }}
+          onRowClick={onSelectItem}
+          emptyTitle={items.length === 0 ? emptyMessage : "No matching dishes found."}
+          emptyDescription=""
+          maxHeight="420px"
+          className="h-full gap-0 border-0 bg-transparent shadow-none ring-0 [&_[data-slot=card-header]]:hidden [&_[data-slot=card-content]]:px-0 [&_[data-slot=card-content]]:pb-0"
+        />
+      </div>
+    );
+  }
+
   return (
     <StandardDataTable
-      title={`${title} (${num(items.length)})`}
+      title={title}
       description={description}
+      className="h-full gap-0"
       data={items}
       columns={columns}
       getRowId={(item) => item.dishName}
@@ -191,8 +254,69 @@ function SearchableDishTableCard({
       emptyTitle={items.length === 0 ? emptyMessage : "No matching dishes found."}
       emptyDescription=""
       maxHeight="420px"
-      className="h-full gap-0"
     />
+  );
+}
+
+function NonMovingItemsCard({
+  items,
+  onSelectItem,
+}: {
+  items: ConsolidatedDishEntry[];
+  onSelectItem: (item: ConsolidatedDishEntry) => void;
+}) {
+  const normalItems = useMemo(() => items.filter((i) => !i.isDaySpecial), [items]);
+  const daySpecialItems = useMemo(() => items.filter((i) => Boolean(i.isDaySpecial)), [items]);
+
+  return (
+    <Card className="flex h-full flex-col gap-0">
+      <Tabs defaultValue="normal" className="flex h-full w-full flex-col gap-0">
+        <CardHeader className="pb-2">
+          <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">Non-moving Items</CardTitle>
+              <CardDescription>
+                Active dishes with zero sales across all order modes
+              </CardDescription>
+            </div>
+            <TabsList className="bg-secondary inline-flex h-auto shrink-0 rounded-xl p-1">
+              <TabsTrigger
+                value="normal"
+                className="h-7 rounded-lg px-3 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+              >
+                Normal
+              </TabsTrigger>
+              <TabsTrigger
+                value="day-special"
+                className="h-7 rounded-lg px-3 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+              >
+                Day Special
+              </TabsTrigger>
+            </TabsList>
+          </div>
+        </CardHeader>
+        <CardContent className="flex-1">
+          <TabsContent value="normal" forceMount className="mt-0 data-[state=inactive]:hidden">
+            <SearchableDishTableCard
+              title="Normal"
+              items={normalItems}
+              emptyMessage="All regular active dishes recorded at least one sale in this period."
+              onSelectItem={onSelectItem}
+              embedded
+            />
+          </TabsContent>
+          <TabsContent value="day-special" forceMount className="mt-0 data-[state=inactive]:hidden">
+            <SearchableDishTableCard
+              title="Day Special"
+              items={daySpecialItems}
+              emptyMessage="No non-moving Day Special dishes in this period."
+              onSelectItem={onSelectItem}
+              embedded
+            />
+          </TabsContent>
+        </CardContent>
+      </Tabs>
+    </Card>
   );
 }
 
@@ -239,11 +363,8 @@ export function ItemPerformanceSection({ data }: { data: ItemPerformanceData }) 
           emptyMessage="No item sales recorded in this period."
           onSelectItem={(item) => setSelectedDish({ item, source: "Lowest Selling Items" })}
         />
-        <SearchableDishTableCard
-          title="Non-moving Items"
-          description="Active dishes with zero sales across all order modes"
+        <NonMovingItemsCard
           items={data.nonMoving}
-          emptyMessage="All active dishes recorded at least one sale in this period."
           onSelectItem={(item) => setSelectedDish({ item, source: "Non-moving Items" })}
         />
       </div>
@@ -258,6 +379,73 @@ export function ItemPerformanceSection({ data }: { data: ItemPerformanceData }) 
       >
         {selectedDish ? (
           <div className="space-y-5">
+            <div className="space-y-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Dish Overview
+              </h4>
+              <div className="space-y-1.5 rounded-lg border border-border/70 bg-muted/20 p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Dish Name</span>
+                  <span className="font-medium text-right text-foreground">{selectedDish.item.dishName}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Category</span>
+                  <span className="font-medium text-right text-foreground">
+                    {selectedDish.item.categoryNames && selectedDish.item.categoryNames.length > 0
+                      ? selectedDish.item.categoryNames.join(", ")
+                      : "Uncategorised"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Menu Type</span>
+                  <span className="font-medium text-foreground">
+                    {selectedDish.item.isDaySpecial ? "Day Special" : "Regular"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Mapping Status</span>
+                  <Badge
+                    variant="outline"
+                    className={
+                      selectedDish.item.isUnmapped
+                        ? "border-amber-300 bg-amber-50 px-1.5 py-0 text-[10px] text-amber-800"
+                        : "border-emerald-300 bg-emerald-50 px-1.5 py-0 text-[10px] text-emerald-800"
+                    }
+                  >
+                    {selectedDish.item.isUnmapped ? "Unmapped" : "Mapped"}
+                  </Badge>
+                </div>
+              </div>
+            </div>
+
+            {selectedDish.item.variants && selectedDish.item.variants.length > 0 ? (
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Product Variants ({selectedDish.item.variants.length})
+                </h4>
+                <div className="overflow-auto rounded-lg border border-border/70">
+                  <table className="w-full text-xs">
+                    <thead className="border-b bg-muted/30 text-muted-foreground">
+                      <tr>
+                        <th className="px-2.5 py-1.5 text-left font-medium">Product Name</th>
+                        <th className="px-2.5 py-1.5 text-left font-medium">Category</th>
+                        <th className="px-2.5 py-1.5 text-right font-medium">Menu Type</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/50">
+                      {selectedDish.item.variants.map((v) => (
+                        <tr key={v.productId}>
+                          <td className="px-2.5 py-1.5 font-normal text-foreground">{v.productName}</td>
+                          <td className="px-2.5 py-1.5 text-muted-foreground">{v.categoryName}</td>
+                          <td className="px-2.5 py-1.5 text-right text-muted-foreground">{v.menuType}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : null}
+
             <div className="space-y-2">
               <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Order-Mode Breakdown

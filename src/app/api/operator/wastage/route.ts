@@ -1,5 +1,6 @@
 import { resolveRestaurantContext, validateRestaurantDepartment } from "@/lib/context/restaurant-context";
 import { NextResponse } from "next/server";
+import { invalidateAnalyticsCache } from "@/lib/cache/analytics-cache";
 import { getCurrentUser } from "@/lib/auth/scope";
 import { prisma } from "@/lib/db/client";
 import { Prisma } from "@prisma/client";
@@ -143,6 +144,8 @@ export async function POST(request: Request) {
       }
       return created;
     });
+
+    invalidateAnalyticsCache(context.organizationId, "analytics");
 
     return NextResponse.json({
       success: true,

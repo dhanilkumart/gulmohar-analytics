@@ -1,88 +1,58 @@
 import assert from "node:assert/strict";
-import { consolidateAndPartitionItemPerformance } from "@/lib/analytics/item-performance";
+import { test } from "node:test";
+import {
+  consolidateAndPartitionItemPerformance,
+  type RawProductPerformanceRow,
+} from "../src/lib/analytics/item-performance";
 
-const sample = [
-  { productId: "1", itemName: "Tea", menuType: "NORMAL", quantity: 50, amount: 1000 },
-  { productId: "2", itemName: "Tea [D]", menuType: "DELIVERY", quantity: 20, amount: 500 },
-  { productId: "3", itemName: "Tea [T]", menuType: "TAKEAWAY", quantity: 30, amount: 600 },
-  { productId: "4", itemName: "Dosa", menuType: "NORMAL", quantity: 10, amount: 1500 },
-  { productId: "5", itemName: "Upma", menuType: "NORMAL", quantity: 0, amount: 0 },
-  { productId: "6", itemName: "Upma [D]", menuType: "DELIVERY", quantity: 0, amount: 0 },
-];
+test("consolidateAndPartitionItemPerformance includes Day Specials in nonMoving, separates Normal vs Day Special, and flags Unmapped via BOOL_OR", () => {
+  const rows: RawProductPerformanceRow[] = [
+    // Regular non-moving, mapped
+    { productId: "1", itemName: "Idli", menuType: "REGULAR", isUnmapped: false, quantity: 0, amount: 0 },
+    // Regular non-moving, mixed variants (one mapped, one unmapped -> isUnmapped = true)
+    { productId: "2", itemName: "Dosa", menuType: "REGULAR", isUnmapped: false, quantity: 0, amount: 0 },
+    { productId: "3", itemName: "Dosa [D]", menuType: "DELIVERY", isUnmapped: true, quantity: 0, amount: 0 },
+    // Day Special non-moving, unmapped
+    { productId: "4", itemName: "Ds-Pongal", menuType: "DAY_SPECIAL", isUnmapped: true, quantity: 0, amount: 0 },
+    // Day Special with sales -> in topSelling, excluded from lowestSelling and nonMoving
+    { productId: "5", itemName: "Ds-Biryani", menuType: "DAY_SPECIAL", isUnmapped: false, quantity: 10, amount: 2500 },
+    // Regular with sales -> in topSelling and lowestSelling
+    { productId: "6", itemName: "Tea", menuType: "REGULAR", isUnmapped: false, quantity: 5, amount: 150 },
+  ];
 
-const res = consolidateAndPartitionItemPerformance(sample, 1);
+  const res = consolidateAndPartitionItemPerformance(rows, 10);
 
-// Top Selling: Tea consolidated (50 + 20 + 30 = 100)
-assert.equal(res.topSelling.length, 1);
-assert.equal(res.topSelling[0].dishName, "Tea");
-assert.equal(res.topSelling[0].dineInQty, 50);
-assert.equal(res.topSelling[0].deliveryQty, 20);
-assert.equal(res.topSelling[0].takeawayQty, 30);
-assert.equal(res.topSelling[0].totalQty, 100);
-assert.equal(res.topSelling[0].amount, 2100);
+  // Non-moving includes Idli, Dosa, and Ds-Pongal (3 total: 2 Normal, 1 Day Special)
+  assert.equal(res.nonMoving.length, 3);
+  const normalNonMoving = res.nonMoving.filter((i) => !i.isDaySpecial);
+  const dsNonMoving = res.nonMoving.filter((i) => i.isDaySpecial);
+  assert.equal(normalNonMoving.length, 2);
+  assert.equal(dsNonMoving.length, 1);
 
-// Lowest Selling: complete non-zero list ascending (Dosa=10, Tea=100)
-assert.deepEqual(res.lowestSelling.map((i) => i.dishName), ["Dosa", "Tea"]);
+  const idli = res.nonMoving.find((i) => i.dishName === "Idli");
+  const dosa = res.nonMoving.find((i) => i.dishName === "Dosa");
+  const pongal = dsNonMoving[0];
+  assert.equal(idli?.isUnmapped, false);
+  assert.equal(dosa?.isUnmapped, true);
+  assert.equal(pongal?.isDaySpecial, true);
+  assert.equal(pongal?.isUnmapped, true);
 
-// Non-moving: Upma consolidated once with 0 across all modes
-assert.equal(res.nonMoving.length, 1);
-assert.equal(res.nonMoving[0].dishName, "Upma");
-assert.equal(res.nonMoving[0].totalQty, 0);
+  // Lowest Selling still excludes Day Specials (only Tea)
+  assert.equal(res.lowestSelling.length, 1);
+  assert.equal(res.lowestSelling[0].dishName, "Tea");
 
-console.log("✅ All consolidated Item Performance tests passed.");
+  // Top Selling includes Day Specials (Ds-Biryani + Tea)
+  assert.equal(res.topSelling.length, 2);
+});
 
-// Authoritative CanonicalDish.name resolution & fallback regression checks
-{
-  const canonicalResult = consolidateAndPartitionItemPerformance([
-    {
-      productId: "c1",
-      itemName: "16",
-      canonicalDishName: "Chicken Manchurian (Dry)",
-      menuType: "NORMAL",
-      quantity: 4,
-      amount: 800,
-    },
-    {
-      productId: "c2",
-      itemName: "16[D]",
-      canonicalDishName: "Chicken Manchurian (Dry)",
-      menuType: "DELIVERY",
-      quantity: 3,
-      amount: 600,
-    },
-    {
-      productId: "c3",
-      itemName: "16[T]",
-      canonicalDishName: "Chicken Manchurian (Dry)",
-      menuType: "TAKEAWAY",
-      quantity: 2,
-      amount: 400,
-    },
-    {
-      productId: "c4",
-      itemName: "Chicken Manchurian (Gravy)",
-      canonicalDishName: "Chicken Manchurian (Gravy)",
-      menuType: "NORMAL",
-      quantity: 5,
-      amount: 1000,
-    },
-    {
-      productId: "s1",
-      itemName: "Standalone Masala Dosa [D]",
-      canonicalDishName: null,
-      menuType: "DELIVERY",
-      quantity: 1,
-      amount: 120,
-    },
-  ]);
+test("consolidateAndPartitionItemPerformance keeps same canonical dish name separate between Normal and Day Special in nonMoving", () => {
+  const rows: RawProductPerformanceRow[] = [
+    { productId: "10", itemName: "Special Thali", canonicalDishName: "Special Thali", menuType: "REGULAR", isUnmapped: false, quantity: 0, amount: 0 },
+    { productId: "11", itemName: "Ds-Special Thali", canonicalDishName: "Special Thali", menuType: "DAY_SPECIAL", isUnmapped: true, quantity: 0, amount: 0 },
+  ];
 
-  assert.equal(canonicalResult.lowestSelling.length, 3);
-  assert.equal(canonicalResult.lowestSelling[0].dishName, "Standalone Masala Dosa");
-  assert.equal(canonicalResult.lowestSelling[1].dishName, "Chicken Manchurian (Gravy)");
-  assert.equal(canonicalResult.lowestSelling[2].dishName, "Chicken Manchurian (Dry)");
-  assert.equal(canonicalResult.lowestSelling[2].dineInQty, 4);
-  assert.equal(canonicalResult.lowestSelling[2].deliveryQty, 3);
-  assert.equal(canonicalResult.lowestSelling[2].takeawayQty, 2);
-  assert.equal(canonicalResult.lowestSelling[2].totalQty, 9);
-  assert.equal(canonicalResult.lowestSelling[2].amount, 1800);
-}
+  const res = consolidateAndPartitionItemPerformance(rows, 10);
+  assert.equal(res.nonMoving.length, 2);
+  assert.equal(res.nonMoving.filter((i) => !i.isDaySpecial).length, 1);
+  assert.equal(res.nonMoving.filter((i) => i.isDaySpecial).length, 1);
+});

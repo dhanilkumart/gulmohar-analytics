@@ -556,6 +556,8 @@ export async function PUT(request: Request) {
       return updated;
     });
 
+    invalidateAnalyticsCache(context.organizationId, "analytics");
+
     return NextResponse.json({
       success: true,
       message: "Wastage record updated successfully",
@@ -641,6 +643,8 @@ export async function DELETE(request: Request) {
         date: existing.date.toISOString().slice(0, 10),
       },
     });
+
+    invalidateAnalyticsCache(context.organizationId, "analytics");
 
     return NextResponse.json({
       success: true,

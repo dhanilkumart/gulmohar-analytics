@@ -5,9 +5,18 @@ export interface RawProductPerformanceRow {
   productId: string;
   itemName: string;
   canonicalDishName?: string | null;
+  categoryName?: string | null;
   menuType: string | null;
+  isUnmapped?: boolean;
   quantity: number;
   amount: number;
+}
+
+export interface DishVariantDetail {
+  productId: string;
+  productName: string;
+  categoryName: string;
+  menuType: string;
 }
 
 export interface ConsolidatedDishEntry {
@@ -17,6 +26,10 @@ export interface ConsolidatedDishEntry {
   takeawayQty: number;
   totalQty: number;
   amount: number;
+  isDaySpecial?: boolean;
+  isUnmapped?: boolean;
+  categoryNames?: string[];
+  variants?: DishVariantDetail[];
 }
 
 export interface ItemPerformanceData {
@@ -60,8 +73,39 @@ function consolidateRows(rows: RawProductPerformanceRow[]): ConsolidatedDishEntr
         takeawayQty: 0,
         totalQty: 0,
         amount: 0,
+        isDaySpecial: false,
+        isUnmapped: false,
+        categoryNames: [],
+        variants: [],
       };
       map.set(key, entry);
+    }
+
+    const resolvedCategory = r.categoryName?.trim() || "Uncategorised";
+    if (!entry.categoryNames!.includes(resolvedCategory)) {
+      entry.categoryNames!.push(resolvedCategory);
+    }
+    const mtUpper = (r.menuType ?? "").toUpperCase();
+    const formattedMenuType =
+      mtUpper === "DAY_SPECIAL"
+        ? "Day Special"
+        : mtUpper === "DELIVERY"
+          ? "Delivery"
+          : mtUpper === "TAKEAWAY"
+            ? "Takeaway"
+            : "Regular";
+    entry.variants!.push({
+      productId: r.productId,
+      productName: r.itemName,
+      categoryName: resolvedCategory,
+      menuType: formattedMenuType,
+    });
+
+    if ((r.menuType ?? "").toUpperCase() === "DAY_SPECIAL") {
+      entry.isDaySpecial = true;
+    }
+    if (r.isUnmapped) {
+      entry.isUnmapped = true;
     }
 
     const mode = getOrderMode(r.itemName, r.menuType);
@@ -87,22 +131,29 @@ export function consolidateAndPartitionItemPerformance(
     .sort((a, b) => b.totalQty - a.totalQty || b.amount - a.amount || a.dishName.localeCompare(b.dishName))
     .slice(0, topLimit);
 
-  // Exclude Day Specials from Lowest Selling and Non-moving, while preserving
+  // Exclude Day Specials from Lowest Selling, while preserving
   // their quantities in Top Selling and overall canonical dish totals.
-  const regularAll = consolidateRows(rows.filter((r) => r.menuType !== "DAY_SPECIAL"));
-  const regularNonZero = regularAll.filter((i) => i.totalQty > 0);
+  const regularRows = rows.filter((r) => (r.menuType ?? "").toUpperCase() !== "DAY_SPECIAL");
+  const daySpecialRows = rows.filter((r) => (r.menuType ?? "").toUpperCase() === "DAY_SPECIAL");
 
-  const nonMoving = regularAll
-    .filter((i) => i.totalQty <= 0)
-    .map((i) => ({
-      ...i,
-      dineInQty: 0,
-      deliveryQty: 0,
-      takeawayQty: 0,
-      totalQty: 0,
-      amount: 0,
-    }))
-    .sort((a, b) => a.dishName.localeCompare(b.dishName));
+  const regularAll = consolidateRows(regularRows);
+  const regularNonZero = regularAll.filter((i) => i.totalQty > 0);
+  const daySpecialAll = consolidateRows(daySpecialRows);
+
+  const mapZeroEntry = (i: ConsolidatedDishEntry, isDaySpecial: boolean): ConsolidatedDishEntry => ({
+    ...i,
+    dineInQty: 0,
+    deliveryQty: 0,
+    takeawayQty: 0,
+    totalQty: 0,
+    amount: 0,
+    isDaySpecial,
+  });
+
+  const nonMoving = [
+    ...regularAll.filter((i) => i.totalQty <= 0).map((i) => mapZeroEntry(i, false)),
+    ...daySpecialAll.filter((i) => i.totalQty <= 0).map((i) => mapZeroEntry(i, true)),
+  ].sort((a, b) => a.dishName.localeCompare(b.dishName));
 
   const lowestSelling = [...regularNonZero].sort(
     (a, b) => a.totalQty - b.totalQty || a.amount - b.amount || a.dishName.localeCompare(b.dishName)
@@ -129,7 +180,9 @@ export async function getItemPerformance(
       product_id: string;
       item_name: string;
       canonical_dish_name: string | null;
+      category_name: string | null;
       menu_type: string | null;
+      is_unmapped: boolean;
       quantity: number;
       amount: number;
     }>
@@ -153,12 +206,15 @@ export async function getItemPerformance(
       p.id::text AS product_id,
       p.name AS item_name,
       cd.name AS canonical_dish_name,
+      cat.name AS category_name,
       p.menu_type,
+      (p.canonical_dish_id IS NULL) AS is_unmapped,
       COALESCE(ps.quantity, 0)::float AS quantity,
       COALESCE(ps.amount, 0)::float AS amount
     FROM products p
     ${outletJoin}
     LEFT JOIN canonical_dishes cd ON cd.id = p.canonical_dish_id AND cd.is_active = true
+    LEFT JOIN categories cat ON cat.id = p.category_id
     LEFT JOIN product_sales ps ON ps.product_id = p.id
     WHERE p.organization_id = $4::uuid
       AND p.is_active = true
@@ -174,7 +230,9 @@ export async function getItemPerformance(
       productId: r.product_id,
       itemName: r.item_name,
       canonicalDishName: r.canonical_dish_name,
+      categoryName: r.category_name,
       menuType: r.menu_type,
+      isUnmapped: Boolean(r.is_unmapped),
       quantity: r.quantity,
       amount: r.amount,
     })),
