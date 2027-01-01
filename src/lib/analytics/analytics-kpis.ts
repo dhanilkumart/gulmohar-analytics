@@ -8,12 +8,22 @@ import { getSalesTrend, getOrdersTrend } from "./sales";
 import { getProductProfitability, getUnmappedSalesSummary } from "./profitability";
 import { getCategoriesFromDatabase } from "@/lib/data/categories";
 import { resolveTrendGranularity, type TrendGranularity } from "./date-range";
+import { type DishCostEntry } from "./menu-cost";
+import {
+  computeCategoryMaterialCosts,
+  type SoldCategoryItemRow,
+} from "./category-sales-margin";
+
+export { computeCategoryMaterialCosts, type SoldCategoryItemRow };
 
 export interface CategorySalesRow {
   categoryId: string;
   categoryName: string;
   quantity: number;
   amount: number;
+  materialCost?: number;
+  margin?: number;
+  missingCostCount?: number;
 }
 
 export interface Tier2SalesAnalysisData {
@@ -59,13 +69,72 @@ export async function getTier2SalesAnalysisData(
   range: DateRange,
   scope: SalesScope
 ): Promise<Tier2SalesAnalysisData> {
-  const [salesTrend, ordersTrend, productProfitability, categories, unmappedSummary] = await Promise.all([
-    getSalesTrend(range, undefined, scope),
-    getOrdersTrend(range, undefined, scope),
-    getProductProfitability(range, scope),
-    getCategoriesFromDatabase(scope),
-    getUnmappedSalesSummary(range, scope),
-  ]);
+  const scopeFilter = scope.outletId
+    ? `AND so.outlet_id = $3::uuid`
+    : `AND o.organization_id = $3::uuid`;
+  const scopeParam = scope.outletId ?? scope.organizationId;
+
+  const [salesTrend, ordersTrend, productProfitability, categories, unmappedSummary, soldItems] =
+    await Promise.all([
+      getSalesTrend(range, undefined, scope),
+      getOrdersTrend(range, undefined, scope),
+      getProductProfitability(range, scope),
+      getCategoriesFromDatabase(scope),
+      getUnmappedSalesSummary(range, scope),
+      prisma.$queryRawUnsafe<
+        Array<{
+          categoryId: string;
+          productId: string;
+          orderDate: string;
+          quantity: number;
+        }>
+      >(
+        `SELECT COALESCE(p.category_id::text, '__uncategorized__') AS "categoryId",
+                soi.product_id::text AS "productId",
+                so.order_date::text AS "orderDate",
+                COALESCE(SUM(soi.quantity), 0)::float8 AS quantity
+         FROM sales_order_items soi
+         JOIN sales_orders so ON so.id = soi.sales_order_id
+         JOIN outlets o ON o.id = so.outlet_id
+         LEFT JOIN products p ON p.id = soi.product_id
+         WHERE so.order_date >= $1::date
+           AND so.order_date <= $2::date
+           AND so.status = 'Success'
+           AND soi.product_id IS NOT NULL
+           ${scopeFilter}
+         GROUP BY COALESCE(p.category_id::text, '__uncategorized__'), soi.product_id, so.order_date`,
+        range.from,
+        range.to,
+        scopeParam
+      ),
+    ]);
+
+  const distinctProductIds = Array.from(new Set(soldItems.map((i) => i.productId)));
+  const costRows =
+    distinctProductIds.length > 0
+      ? await prisma.productMaterialCost.findMany({
+          where: { productId: { in: distinctProductIds } },
+          select: {
+            productId: true,
+            materialCost: true,
+            effectiveFrom: true,
+            createdAt: true,
+          },
+        })
+      : [];
+
+  const costsByProductId = new Map<string, DishCostEntry[]>();
+  for (const c of costRows) {
+    const list = costsByProductId.get(c.productId) ?? [];
+    list.push({
+      materialCost: Number(c.materialCost),
+      effectiveFrom: c.effectiveFrom.toISOString().slice(0, 10),
+      createdAt: c.createdAt.toISOString(),
+    });
+    costsByProductId.set(c.productId, list);
+  }
+
+  const materialCostsByCategory = computeCategoryMaterialCosts(soldItems, costsByProductId);
 
   const ordersByPeriod = new Map(ordersTrend.map((p) => [p.period, p.orderCount]));
   const trend = salesTrend.map((p) => ({
@@ -75,11 +144,29 @@ export async function getTier2SalesAnalysisData(
   }));
 
   const categoryNameById = new Map(categories.map((c) => [c.category_id, c.name]));
+  const baseCategories = aggregateCategorySales(
+    productProfitability,
+    categoryNameById,
+    unmappedSummary
+  );
+
+  const categoriesWithMargin: CategorySalesRow[] = baseCategories.map((row) => {
+    const costInfo = materialCostsByCategory.get(row.categoryId);
+    const materialCost = costInfo?.materialCost ?? 0;
+    const missingCostCount = costInfo?.missingCostCount ?? 0;
+    const margin = Number((row.amount - materialCost).toFixed(2));
+    return {
+      ...row,
+      materialCost,
+      margin,
+      missingCostCount,
+    };
+  });
 
   return {
     trend,
     granularity: resolveTrendGranularity(range),
-    categories: aggregateCategorySales(productProfitability, categoryNameById, unmappedSummary),
+    categories: categoriesWithMargin,
   };
 }
 

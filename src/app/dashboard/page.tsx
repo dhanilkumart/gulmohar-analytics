@@ -51,15 +51,17 @@ async function Tier2SalesSection({ range, scope }: { range: DateRange; scope: Sa
     scheduleHeavyAnalytics(() => getTier2SalesAnalysisData(range, scope))
   );
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-      <div className="xl:col-span-2">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+      <div className="xl:col-span-3">
         <RevenueOrderTrendChart
           title="Sales Performance Trend"
           data={tier2.trend}
           granularity={tier2.granularity}
         />
       </div>
-      <CategorySalesTable rows={tier2.categories} />
+      <div className="xl:col-span-2">
+        <CategorySalesTable rows={tier2.categories} />
+      </div>
     </div>
   );
 }

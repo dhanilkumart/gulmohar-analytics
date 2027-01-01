@@ -2,6 +2,8 @@
 
 import { SectionHeader } from "@/components/dashboard/ui-kit";
 import { DataTable, type Column } from "@/components/dashboard/data-table";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip } from "@/components/ui/tooltip";
 import { inr, num } from "@/lib/format";
 import type { CategorySalesRow } from "@/lib/analytics/analytics-kpis";
 
@@ -32,6 +34,36 @@ export function CategorySalesTable({ rows }: { rows: CategorySalesRow[] }) {
       cell: (r) => <span className="font-semibold">{inr(r.amount)}</span>,
     },
     {
+      key: "margin",
+      header: "Margin",
+      align: "right",
+      className: "whitespace-nowrap tabular-nums",
+      sortValue: (r) => r.margin ?? -Infinity,
+      cell: (r) => {
+        const missing = r.missingCostCount ?? 0;
+        const marginVal = r.margin !== undefined ? inr(r.margin) : "—";
+        if (missing <= 0) {
+          return <span className="font-medium">{marginVal}</span>;
+        }
+        return (
+          <span className="inline-flex items-center justify-end gap-1.5">
+            <span className="font-medium">{marginVal}</span>
+            <Tooltip
+              content={`Partial margin: excludes material cost for ${missing} sold product${missing === 1 ? "" : "s"} without an applicable cost record.`}
+            >
+              <Badge
+                variant="outline"
+                tabIndex={0}
+                className="cursor-help border-amber-300 bg-amber-50 px-1.5 py-0 text-[10px] text-amber-800"
+              >
+                Partial
+              </Badge>
+            </Tooltip>
+          </span>
+        );
+      },
+    },
+    {
       key: "pctOfSales",
       header: "% of Sales",
       align: "right",
@@ -56,7 +88,7 @@ export function CategorySalesTable({ rows }: { rows: CategorySalesRow[] }) {
           compact
           hidePagination
           stickyHeader
-          scrollAreaClassName="max-h-[320px] overflow-y-auto overflow-x-hidden"
+          scrollAreaClassName="max-h-[320px] overflow-y-auto overflow-x-auto"
           rowKey={(r) => r.categoryId}
           emptyMessage="No category sales in the selected period."
         />
